@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="三年级听写" />
+  <meta name="theme-color" content="#216b55" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='24' fill='%23216b55'/%3E%3Crect x='14' y='14' width='100' height='100' rx='14' fill='%23fffdf9' stroke='%23d44d46' stroke-width='5'/%3E%3Cline x1='64' y1='14' x2='64' y2='114' stroke='%23e8a49f' stroke-width='3' stroke-dasharray='6 6'/%3E%3Cline x1='14' y1='64' x2='114' y2='64' stroke='%23e8a49f' stroke-width='3' stroke-dasharray='6 6'/%3E%3Ctext x='64' y='84' text-anchor='middle' font-size='64' font-family='STKaiti,KaiTi,serif' font-weight='700' fill='%23175240'%3E%E5%90%AC%3C/text%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="manifest" href="manifest.json" />
+  <title>三年级上册 · 语文词语听写</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部导航栏 -->
+    <header class="topbar no-print">
+      <div class="brand" id="brandHomeBtn" title="返回选课">
+        <div class="brand-logo" aria-hidden="true">
+          <span class="mini-tianzige">听</span>
+        </div>
+        <div class="brand-text">
+          <h1>三年级上册 · 语文听写</h1>
+          <p id="brandSubtitle">统编版（2025秋新版）· 课本与老师补充全收录</p>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="主导航">
+        <button class="nav-btn active" data-tab="select">
+          <span class="nav-ico">📚</span><span>选课听写</span>
+        </button>
+        <button class="nav-btn" data-tab="practice" id="navPracticeBtn">
+          <span class="nav-ico">🎧</span><span>听写教室</span>
+          <span class="nav-dot hidden" id="activeSessionDot"></span>
+        </button>
+        <button class="nav-btn" data-tab="vocab">
+          <span class="nav-ico">📖</span><span>词语总表</span>
+        </button>
+        <button class="nav-btn" data-tab="mistakes">
+          <span class="nav-ico">📝</span><span>错词本</span>
+          <span class="nav-badge hidden" id="mistakeBadge">0</span>
+        </button>
+      </nav>
+    </header>
+
+    <main class="main-content">
+      <!-- ================= 视图 1：选课听写 ================= -->
+      <section class="view active" id="view-select">
+        <!-- 顶部统计与快捷操作 -->
+        <div class="stats-strip">
+          <div class="stat-card">
+            <div class="stat-num" id="statTotalWords">349</div>
+            <div class="stat-label">全册词库总计</div>
+          </div>
+          <div class="stat-card accent-green">
+            <div class="stat-num" id="statTextbookWords">250</div>
+            <div class="stat-label">课本原有词语</div>
+          </div>
+          <div class="stat-card accent-orange">
+            <div class="stat-num" id="statTeacherWords">99</div>
+            <div class="stat-label">老师手写补充</div>
+          </div>
+          <div class="stat-card accent-red clickable" id="statMistakeCard" title="点击查看错词本">
+            <div class="stat-num" id="statMistakeWords">0</div>
+            <div class="stat-label">待攻克错词</div>
+          </div>
+        </div>
+
+        <!-- 听写设置与一键开考控制板 -->
+        <div class="control-panel">
+          <div class="control-row">
+            <div class="control-group">
+              <span class="ctrl-title">词源范围</span>
+              <div class="segmented" id="sourceFilter">
+                <button type="button" class="seg-btn active" data-value="all">全部词语</button>
+                <button type="button" class="seg-btn" data-value="textbook">仅课本原有</button>
+                <button type="button" class="seg-btn" data-value="teacher">仅老师补充</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <span class="ctrl-title">出题顺序</span>
+              <div class="segmented" id="orderMode">
+                <button type="button" class="seg-btn active" data-value="sequential">按课顺序</button>
+                <button type="button" class="seg-btn" data-value="random">随机打乱</button>
+              </div>
+            </div>
+
+            <div class="control-group control-group-wide">
+              <span class="ctrl-title">自动连播（读完停顿几秒自动播下一词）</span>
+              <div class="segmented" id="homeAutoDelay">
+                <button type="button" class="seg-btn active" data-val="0">手动切下一词</button>
+                <button type="button" class="seg-btn" data-val="6">6秒</button>
+                <button type="button" class="seg-btn" data-val="8">8秒</button>
+                <button type="button" class="seg-btn" data-val="10">10秒</button>
+                <button type="button" class="seg-btn" data-val="15">15秒</button>
+                <button type="button" class="seg-btn" data-val="20">20秒</button>
+              </div>
+            </div>
+
+            <div class="control-group control-group-full">
+              <span class="ctrl-title">书写方式（均支持整组听写完成后统一对照批改）</span>
+              <div class="segmented segmented-write" id="writeMode">
+                <button type="button" class="seg-btn active" data-value="paper">📄 纸笔听写（听写本上写，听完统一批改）</button>
+                <button type="button" class="seg-btn" data-value="canvas">✍️ 屏幕田字格手写（平板/手机手写，听完统一批改）</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="launch-bar">
+            <div class="launch-left">
+              <span class="selection-summary" id="selectionSummary">请勾选下方课文，或直接点击任意一课的“直接听这课”</span>
+              <div class="quick-actions">
+                <button type="button" class="ghost-btn" id="btnSelectAllLessons">全选23课</button>
+                <button type="button" class="ghost-btn" id="btnClearSelection">清空勾选</button>
+                <button type="button" class="ghost-btn" id="btnRandom20">🎲 全册随机抽20词</button>
+                <button type="button" class="ghost-btn danger-ghost" id="btnStartMistakesQuick">🔥 专听错词本</button>
+              </div>
+            </div>
+            <button type="button" class="primary-cta" id="btnStartSelected" disabled>
+              <span class="cta-icon">▶</span>
+              <span id="btnStartSelectedText">开始听写</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 按单元展示 23 课/园地 -->
+        <div id="unitLessonsContainer" class="units-container"></div>
+      </section>
+
+      <!-- ================= 视图 2：听写教室 ================= -->
+      <section class="view" id="view-practice">
+        <!-- 空态提示 -->
+        <div id="practiceEmpty" class="empty-card">
+          <div class="empty-icon">🎧</div>
+          <h2>还没有开始听写</h2>
+          <p>请先到「选课听写」挑一课、几课或整个单元，整组听写完成后再统一对照批改，错词自动收入错词本。</p>
+          <button type="button" class="primary-cta" id="btnGoSelectFromEmpty">去选课开始听写</button>
+        </div>
+
+        <!-- 正在听写主舞台 -->
+        <div id="practiceStage" class="practice-stage hidden">
+          <!-- 顶部进度与工具栏 -->
+          <div class="stage-header">
+            <button type="button" class="ghost-btn" id="btnExitPractice">← 返回选课</button>
+            <div class="stage-meta">
+              <div class="stage-title" id="stageTitle">第1课《大青树下的小学》</div>
+              <div class="stage-progress-wrap">
+                <div class="progress-track">
+                  <div class="progress-fill" id="stageProgressFill" style="width: 0%"></div>
+                </div>
+                <span class="progress-text" id="stageProgressText">第 1 / 15 词</span>
+              </div>
+            </div>
+            <div class="stage-tools">
+              <button type="button" class="tool-pill" id="btnToggleWriteMode" title="切换纸笔或屏幕田字格手写板">✍️ 屏幕田字格手写</button>
+              <button type="button" class="tool-pill" id="btnOpenSettings" title="调整朗读遍数、语速与提示音">⚙️ 语音设置</button>
+            </div>
+          </div>
+
+          <!-- 常驻可见：自动连播快捷控制条 -->
+          <div class="auto-control-bar" id="autoControlBar">
+            <div class="auto-control-label">
+              <span>⏱ 自动连播</span>
+              <span class="auto-control-sub" id="autoControlSub">当前：手动切下一词</span>
+            </div>
+            <div class="mini-seg auto-delay-seg" id="setAutoDelay">
+              <button type="button" data-val="0" class="active">手动切下一词</button>
+              <button type="button" data-val="6">6秒</button>
+              <button type="button" data-val="8">8秒</button>
+              <button type="button" data-val="10">10秒</button>
+              <button type="button" data-val="15">15秒</button>
+              <button type="button" data-val="20">20秒</button>
+            </div>
+          </div>
+
+          <!-- 语音设置折叠条 -->
+          <div id="voiceSettingsDrawer" class="settings-drawer hidden">
+            <div class="setting-item">
+              <label>每词朗读</label>
+              <div class="mini-seg" id="setRepeatCount">
+                <button type="button" data-val="1">1 遍</button>
+                <button type="button" data-val="2" class="active">2 遍</button>
+                <button type="button" data-val="3">3 遍</button>
+              </div>
+            </div>
+            <div class="setting-item">
+              <label>朗读语速</label>
+              <div class="mini-seg" id="setSpeechRate">
+                <button type="button" data-val="0.82">偏慢</button>
+                <button type="button" data-val="0.96" class="active">标准</button>
+                <button type="button" data-val="1.12">稍快</button>
+              </div>
+            </div>
+            <div class="setting-item">
+              <label>辅助显示</label>
+              <label class="switch-label">
+                <input type="checkbox" id="chkShowCharCount" checked />
+                <span>提示字数</span>
+              </label>
+              <label class="switch-label">
+                <input type="checkbox" id="chkEnableChime" checked />
+                <span>换词叮咚声</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 中央核心听写卡片 -->
+          <div class="dictation-card">
+            <div class="word-meta-row">
+              <span class="lesson-chip" id="curLessonChip">第1课《大青树下的小学》</span>
+              <span class="source-chip textbook" id="curSourceChip">课本原有</span>
+              <span class="charcount-chip" id="curCharCountChip">2 个字</span>
+              <span class="mode-chip" id="curWriteModeChip">📄 纸笔听写</span>
+            </div>
+
+            <!-- 播音控制核心 -->
+            <div class="audio-hero">
+              <button type="button" class="speaker-btn" id="btnReplayWord" aria-label="朗读当前词语">
+                <span class="speaker-wave" id="speakerWave">
+                  <i></i><i></i><i></i><i></i>
+                </span>
+                <span class="speaker-icon">🔊</span>
+                <span class="speaker-label" id="speakerLabel">点击重读</span>
+              </button>
+              <div class="audio-status" id="audioStatus">准备播报…</div>
+              <div class="auto-timer-bar hidden" id="autoTimerWrap">
+                <div class="auto-timer-text">
+                  <span id="autoTimerText">6 秒后自动播下一个词</span>
+                  <button type="button" class="tiny-link" id="btnPauseAuto">暂停计时</button>
+                </div>
+                <div class="auto-timer-track">
+                  <div class="auto-timer-fill" id="autoTimerFill"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 拼音提示与偷看答案行 -->
+            <div class="pinyin-hint-area">
+              <div class="pinyin-revealed hidden" id="curPinyinDisplay">shān pō</div>
+              <div class="helper-pills-row">
+                <button type="button" class="hint-pill" id="btnTogglePinyin">💡 看拼音提示</button>
+                <button type="button" class="hint-pill peek-pill" id="btnPeekAnswer">👁 偷看答案</button>
+              </div>
+            </div>
+
+            <!-- 标准答案展示区（仅在主动点击“偷看答案”时显示楷体田字格，纸笔模式默认彻底隐藏） -->
+            <div class="answer-board hidden" id="answerBoard">
+              <div class="answer-board-label">标准字形</div>
+              <div class="tianzige-row" id="standardTianzigeRow"></div>
+              <div class="word-note-tip hidden" id="curWordNote"></div>
+            </div>
+
+            <!-- 屏幕田字格手写板区（手写模式展开） -->
+            <div class="handwrite-panel hidden" id="handwritePanel">
+              <div class="handwrite-header">
+                <span>✍️ 屏幕田字格手写（支持手指 / 手写笔 / 鼠标，听完统一批改）</span>
+                <div class="handwrite-tools">
+                  <button type="button" class="tiny-btn" id="btnUndoStroke">↩ 撤销一笔</button>
+                  <button type="button" class="tiny-btn" id="btnClearAllCanvas">🧹 全部重写</button>
+                </div>
+              </div>
+              <div class="canvas-grid" id="canvasGrid"></div>
+            </div>
+
+            <!-- 底部交互按钮组 -->
+            <div class="stage-actions" id="stageActions">
+              <!-- 由 app.js 动态渲染 -->
+            </div>
+
+            <div class="shortcut-hint" id="shortcutHint">
+              快捷键：空格键 重读当前词 · 回车键 下一个词 · P 键看拼音 · A 键偷看答案
+            </div>
+          </div>
+        </div>
+
+        <!-- 整组听完后的统一批改与总结面板 -->
+        <div id="practiceSummary" class="summary-stage hidden">
+          <div class="summary-hero" id="summaryHero">
+            <div class="summary-stars" id="summaryStars">⭐⭐⭐</div>
+            <h2 id="summaryHeadline">听写完成！对照批改一下吧</h2>
+            <p id="summarySubtext">点击写错的词语标红，系统会自动收进错词本</p>
+            <div class="summary-metrics">
+              <div class="s-metric">
+                <strong id="sumTotal">15</strong><span>总词数</span>
+              </div>
+              <div class="s-metric good">
+                <strong id="sumRight">15</strong><span>写对</span>
+              </div>
+              <div class="s-metric bad">
+                <strong id="sumWrong">0</strong><span>写错</span>
+              </div>
+              <div class="s-metric rate">
+                <strong id="sumRate">100%</strong><span>正确率</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="summary-actions-bar">
+            <button type="button" class="primary-cta hidden" id="btnPracticeWrongOnly">🔥 只重听刚才写错的词</button>
+            <button type="button" class="secondary-cta" id="btnRetrySameSet">🔁 再听写一遍本组</button>
+            <button type="button" class="ghost-btn" id="btnFinishBackHome">📚 返回选课</button>
+          </div>
+
+          <div class="review-tip" id="reviewTip">
+            👇 请对照孩子的听写本，<strong>点一下写错的词即可标红并自动收入错词本</strong>，再点一次可改回写对：
+          </div>
+
+          <div id="reviewGrid" class="review-grid"></div>
+        </div>
+      </section>
+
+      <!-- ================= 视图 3：词语总表（含核对与编辑） ================= -->
+      <section class="view" id="view-vocab">
+        <div class="vocab-toolbar no-print">
+          <div class="vocab-search-wrap">
+            <span class="search-ico">🔍</span>
+            <input type="text" id="vocabSearchInput" placeholder="搜索汉字、拼音或课文名（如：翠鸟、古诗、chao）…" />
+          </div>
+          <div class="segmented" id="vocabSourceFilter">
+            <button type="button" class="seg-btn active" data-value="all">全部</button>
+            <button type="button" class="seg-btn" data-value="textbook">课本原有</button>
+            <button type="button" class="seg-btn" data-value="teacher">老师补充</button>
+            <button type="button" class="seg-btn" data-value="noted">有核对备注</button>
+          </div>
+          <div class="vocab-right-btns">
+            <button type="button" class="ghost-btn" id="btnToggleEditMode">✏️ 编辑/微调词库</button>
+            <button type="button" class="ghost-btn" id="btnPrintVocab">🖨️ 打印词表</button>
+            <button type="button" class="ghost-btn" id="btnExportVocab">📤 导出</button>
+            <button type="button" class="ghost-btn danger-ghost hidden" id="btnResetVocab">↺ 恢复默认</button>
+          </div>
+        </div>
+
+        <div class="edit-banner hidden no-print" id="editModeBanner">
+          <span>✏️ <strong>词库编辑模式已开启</strong>：点击任意词语可修改字词/拼音或删除，点击每课右侧“+ 加词”可新增老师后续补充的新词。修改自动保存在本设备。</span>
+          <button type="button" class="tiny-btn" id="btnCloseEditMode">完成编辑</button>
+        </div>
+
+        <!-- 快捷课次跳转条 -->
+        <div class="lesson-jump-bar no-print" id="lessonJumpBar"></div>
+
+        <!-- 打印标题（仅打印时显示） -->
+        <div class="print-only print-header">
+          <h1>小学语文三年级上册 · 词语总表（课本原有 + 老师补充）</h1>
+          <p>统编版（2025秋新版）· 标注【补充】为老师手写添加词语</p>
+        </div>
+
+        <!-- 全部 23 课词表列表 -->
+        <div id="vocabListContainer" class="vocab-list"></div>
+      </section>
+
+      <!-- ================= 视图 4：错词本 & 历史记录 ================= -->
+      <section class="view" id="view-mistakes">
+        <div class="mistakes-header">
+          <div>
+            <h2>📝 错词本</h2>
+            <p>听写批改时标错的词语都会自动汇总在这里，反复攻克直到全部记住！</p>
+          </div>
+          <div class="mistakes-actions">
+            <button type="button" class="primary-cta" id="btnDictateAllMistakes" disabled>🔥 听写全部错词</button>
+            <button type="button" class="ghost-btn danger-ghost" id="btnClearAllMistakes" disabled>清空错词本</button>
+          </div>
+        </div>
+
+        <div id="mistakesContainer" class="mistakes-grid"></div>
+
+        <div class="history-section">
+          <div class="history-header">
+            <h3>📅 最近听写记录</h3>
+            <button type="button" class="tiny-link" id="btnClearHistory">清除记录</button>
+          </div>
+          <div id="historyContainer" class="history-list"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 编辑/新增词语弹窗 -->
+  <div class="modal-backdrop hidden" id="wordModal">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="wordModalTitle">
+      <h3 id="wordModalTitle">编辑词语</h3>
+      <form id="wordModalForm">
+        <input type="hidden" id="modalLessonId" />
+        <input type="hidden" id="modalWordId" />
+        <div class="form-field">
+          <label for="modalWordText">词语（汉字）</label>
+          <input type="text" id="modalWordText" required placeholder="例如：朝天上" maxlength="10" />
+        </div>
+        <div class="form-field">
+          <label for="modalWordPinyin">拼音（可留空或按空格隔开）</label>
+          <input type="text" id="modalWordPinyin" placeholder="例如：cháo tiān shàng" />
+        </div>
+        <div class="form-field">
+          <label>词语来源</label>
+          <div class="radio-row">
+            <label><input type="radio" name="modalSource" value="textbook" /> 课本原有</label>
+            <label><input type="radio" name="modalSource" value="teacher" checked /> 老师补充</label>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="modalWordNote">备注（可选）</label>
+          <input type="text" id="modalWordNote" placeholder="如易错字提醒" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="ghost-btn danger-ghost hidden" id="btnModalDelete">删除此词</button>
+          <div class="modal-actions-right">
+            <button type="button" class="ghost-btn" id="btnModalCancel">取消</button>
+            <button type="submit" class="primary-cta small-cta">保存</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast 轻提示 -->
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
