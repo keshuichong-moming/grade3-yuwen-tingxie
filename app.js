@@ -55,7 +55,7 @@
     ),
 
     // 选课状态
-    selectedLessonIds: new Set(["L01"]),
+    selectedLessonIds: new Set(),
     sourceFilter: "all", // all | textbook | teacher
     orderMode: "sequential", // sequential | random
     writeMode: "paper", // paper | canvas
@@ -97,6 +97,9 @@
   // ================= 工具函数 =================
 
   const $ = (id) => document.getElementById(id);
+
+  const icon = (name) => `<svg class="ico ico-${name}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  let catalogTop = 0;
 
   function saveVocab() {
     localStorage.setItem(STORAGE_KEYS.VOCAB, JSON.stringify(state.vocab));
@@ -292,7 +295,7 @@
     const btn = $("btnReplayWord");
     if (btn) btn.classList.remove("playing");
     const label = $("speakerLabel");
-    if (label) label.textContent = "点击重读";
+    if (label) label.textContent = "再听一遍";
   }
 
   function clearAutoTimer() {
@@ -482,24 +485,10 @@
   function updateIdleAudioStatus() {
     const status = $("audioStatus");
     if (!status || !state.session || state.session.finished) return;
-    const isLast = state.session.index === state.session.items.length - 1;
-    const writeHint = state.session.writeMode === "canvas" ? "请在下方田字格手写" : "请在本子上写下这个词";
-    if (state.settings.autoDelay > 0) {
-      if (autoTimerId) {
-        if (autoTimerPaused) {
-          status.textContent = "已暂停倒计时，点击「继续计时」恢复自动连播，或直接点下方切词";
-        } else {
-          status.textContent = isLast
-            ? `${writeHint}，倒计时结束将自动完成并进入批改`
-            : `${writeHint}，倒计时结束将自动报下一个词`;
-        }
-      } else {
-        status.textContent = "已暂停播报，点击上方「点击重读」继续听写与自动连播";
-      }
+    if (state.settings.autoDelay > 0 && !autoTimerId) {
+      status.textContent = "已暂停，点重听继续";
     } else {
-      status.textContent = isLast
-        ? `${writeHint}，写好后点下方「全部听完，进入批改」`
-        : `${writeHint}，写好后点下方「写好了，听下一个」`;
+      status.textContent = state.session.writeMode === "canvas" ? "请在田字格里写" : "请在本子上写";
     }
   }
 
@@ -521,7 +510,7 @@
 
     if (withChime && state.settings.enableChime) {
       label.textContent = "准备播报…";
-      status.textContent = `准备播报第 ${state.session.index + 1} 个词…`;
+      status.textContent = "仔细听";
       // 在等待叮咚提示音期间先同步解锁全局 Audio 元素（适配 iOS Safari）
       unlockSharedAudio(true);
       playChime();
@@ -532,11 +521,11 @@
     for (let i = 1; i <= repeats; i++) {
       if (token !== playbackToken) return;
       label.textContent = `正在读第 ${i}/${repeats} 遍`;
-      status.textContent = `老师正在报第 ${state.session.index + 1} 个词（第 ${i}/${repeats} 遍）…`;
+      status.textContent = "点上方可以重听";
       await playSingleWordAudio(item, token);
       if (token !== playbackToken) return;
       if (i < repeats) {
-        status.textContent = "停顿一下，准备再读一遍…";
+        status.textContent = "稍后再读一遍";
         await sleep(1300);
       }
     }
@@ -544,7 +533,7 @@
     if (token !== playbackToken) return;
     isSpeakingWord = false;
     btn.classList.remove("playing");
-    label.textContent = "点击重读";
+    label.textContent = "再听一遍";
 
     // 只要设置了自动连播间隔（>0秒），读完设定遍数后立即开始倒计时自动切词
     if (state.settings.autoDelay > 0 && state.session && !state.session.finished) {
@@ -555,8 +544,8 @@
 
   function formatCountdownText(secLeft, isLast, paused) {
     const base = isLast
-      ? `${secLeft} 秒后自动完成并进入批改`
-      : `${secLeft} 秒后自动播下一个词`;
+      ? `${secLeft} 秒后进入批改`
+      : `${secLeft} 秒后读下一个词`;
     return paused ? `${base}（已暂停）` : base;
   }
 
@@ -584,6 +573,7 @@
     fill.style.width = "100%";
     txt.textContent = formatCountdownText(sec, isLast, false);
 
+    // 在设置中读完的词，保留完整的书写时间。
     autoTimerId = setInterval(() => {
       if (
         !state.session ||
@@ -613,17 +603,30 @@
         advanceToNextWord();
       }
     }, 100);
+    if ($("prefs").open && $("prefs").dataset.mode === "settings") {
+      resumeTimer = true;
+      toggleCountdown();
+    }
   }
 
-  function applyAutoDelay(seconds, { silent = false } = {}) {
+  function toggleCountdown() {
+    if (!autoTimerId || !state.session || state.session.finished) return;
+    autoTimerPaused = !autoTimerPaused;
+    autoTimerLastTick = Date.now();
+    $("btnPauseAuto").textContent = autoTimerPaused ? "继续计时" : "暂停计时";
+    $("autoTimerWrap").classList.toggle("paused", autoTimerPaused);
+    const isLast = state.session.index === state.session.items.length - 1;
+    const secLeft = Math.max(1, Math.ceil(autoTimerRemainingMs / 1000));
+    $("autoTimerText").textContent = formatCountdownText(secLeft, isLast, autoTimerPaused);
+    updateIdleAudioStatus();
+    if (!autoTimerPaused) unlockSharedAudio(false);
+  }
+
+  function applyAutoDelay(seconds) {
     const val = Number(seconds) || 0;
     state.settings.autoDelay = val;
     saveSettings();
     syncAutoDelayUI();
-
-    if (!silent) {
-      showToast(val === 0 ? "已切换为手动切下一词" : `已开启自动连播：读完停 ${val} 秒自动切下一词`);
-    }
 
     // 若当前正在听写教室且未结束，立即生效（未在朗读时马上启动/刷新/取消倒计时）
     const inPractice = $("view-practice").classList.contains("active");
@@ -645,12 +648,16 @@
   // ================= 导航与顶部统计 =================
 
   function switchTab(tabName) {
+    const current = document.querySelector(".view.active")?.id;
+    if (current === "view-select" && tabName !== "select") catalogTop = window.scrollY;
     if (tabName !== "practice") {
       captureCurrentHandwriting();
       stopAudioAndTimer();
     }
     document.querySelectorAll(".nav-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === tabName);
+      if (b.dataset.tab === tabName) b.setAttribute("aria-current","page");
+      else b.removeAttribute("aria-current");
     });
     document.querySelectorAll(".view").forEach((v) => {
       v.classList.toggle("active", v.id === `view-${tabName}`);
@@ -659,6 +666,7 @@
     if (tabName === "vocab") renderVocabView();
     if (tabName === "mistakes") renderMistakesView();
     if (tabName === "practice") renderPracticeView();
+    window.scrollTo(0, tabName === "select" && current !== "view-select" ? catalogTop : 0);
   }
 
   function refreshGlobalBadges() {
@@ -667,7 +675,9 @@
     $("statTextbookWords").textContent = st.textbook;
     $("statTeacherWords").textContent = st.teacher;
     $("statMistakeWords").textContent = st.mistakes;
-    $("brandSubtitle").textContent = `统编版（2025秋新版）· 课本${st.textbook}词 + 老师补充${st.teacher}词`;
+    $("navPracticeBtn").classList.toggle("hidden", !state.session);
+    $("resumeLabel").textContent = state.session?.finished ? "批改" : "听写中";
+    document.querySelector(".topbar").classList.toggle("has-session", !!state.session);
 
     const badge = $("mistakeBadge");
     if (st.mistakes > 0) {
@@ -686,49 +696,32 @@
   }
 
   function syncWriteModeUI() {
-    const el = $("writeMode");
-    if (!el) return;
-    el.querySelectorAll("button").forEach((b) => {
-      b.classList.toggle("active", b.dataset.value === state.writeMode);
-    });
+    const writing = $("view-practice").classList.contains("active") && state.session ? state.session.writeMode : state.writeMode;
+    markChoice("writeMode", writing);
+    $("homeWriteLabel").textContent = state.writeMode === "canvas" ? "屏幕手写" : "纸笔听写";
+    $("openWriting").querySelector("use").setAttribute("href", state.writeMode === "canvas" ? "#i-phone" : "#i-pencil");
   }
 
   function syncAutoDelayUI() {
-    const val = String(state.settings.autoDelay);
-    ["homeAutoDelay", "setAutoDelay"].forEach((id) => {
-      const el = $(id);
-      if (!el) return;
-      el.querySelectorAll("button").forEach((b) => {
-        b.classList.toggle("active", String(b.dataset.val) === val);
-      });
-    });
-
-    const bar = $("autoControlBar");
-    const sub = $("autoControlSub");
-    if (bar && sub) {
-      const sec = Number(state.settings.autoDelay) || 0;
-      bar.classList.toggle("auto-active", sec > 0);
-      sub.textContent = sec > 0 ? `当前：读完 ${sec} 秒自动切词` : "当前：手动切下一词";
-    }
+    const seconds = Number(state.settings.autoDelay);
+    ["homeAutoDelay", "setAutoDelay"].forEach(id => markChoice(id, seconds));
+    const label = seconds ? `${seconds} 秒连播` : "手动切词";
+    $("homeDelayLabel").textContent = $("autoControlSub").textContent = label;
+    $("autoControlBar").classList.toggle("auto-active", seconds > 0);
   }
 
   function syncSettingsUI() {
-    const setSeg = (id, val) => {
-      const el = $(id);
-      if (!el) return;
-      el.querySelectorAll("button").forEach((b) => {
-        b.classList.toggle("active", String(b.dataset.val) === String(val));
-      });
-    };
-    setSeg("setRepeatCount", state.settings.repeatCount);
-    setSeg("setSpeechRate", state.settings.speechRate);
+    markChoice("sourceFilter", state.sourceFilter);
+    markChoice("orderMode", state.orderMode);
+    markChoice("setRepeatCount", state.settings.repeatCount);
+    markChoice("setSpeechRate", state.settings.speechRate);
     syncAutoDelayUI();
     syncWriteModeUI();
     $("chkShowCharCount").checked = !!state.settings.showCharCount;
     $("chkEnableChime").checked = !!state.settings.enableChime;
   }
 
-  // ================= 视图 1：选课听写 =================
+  // 选课与听写范围
 
   function collectWordsForLessons(lessonIds, sourceFilter) {
     const out = [];
@@ -750,6 +743,7 @@
   function buildSelectionTitle(ids) {
     if (ids.length === 1) {
       const firstLesson = state.vocab.lessons.find((l) => l.id === ids[0]);
+      if (firstLesson?.label.startsWith("语文园地")) return firstLesson.label;
       if (firstLesson) return `${firstLesson.label}《${firstLesson.title}》`;
     }
     // 如果刚好完整选中某一个单元，显示该单元名
@@ -777,155 +771,164 @@
 
   function renderSelectView() {
     refreshGlobalBadges();
-    syncWriteModeUI();
-    syncAutoDelayUI();
-
-    const unitsMap = new Map();
+    syncSettingsUI();
+    const units = new Map();
     for (const lesson of state.vocab.lessons) {
-      if (!unitsMap.has(lesson.unit)) unitsMap.set(lesson.unit, []);
-      unitsMap.get(lesson.unit).push(lesson);
+      if (!units.has(lesson.unit)) units.set(lesson.unit, []);
+      units.get(lesson.unit).push(lesson);
     }
-
+    const picker = $("unitFilter");
+    if (!picker.options.length) {
+      picker.add(new Option("全部单元", ""));
+      for (const name of units.keys()) picker.add(new Option(name, name));
+    }
+    $("unitLabel").textContent = picker.value || "全部单元";
     const container = $("unitLessonsContainer");
-    container.innerHTML = "";
-
-    for (const [unitName, lessons] of unitsMap.entries()) {
-      const block = document.createElement("div");
+    container.replaceChildren();
+    container.classList.toggle("single", !!picker.value);
+    // 保持教材顺序，筛选单元时保留跨单元勾选。
+    let index = 0;
+    for (const [unitName, lessons] of units) {
+      index++;
+      if (picker.value && picker.value !== unitName) continue;
+      const block = document.createElement("section");
       block.className = "unit-block";
-
-      const head = document.createElement("div");
-      head.className = "unit-header";
-      head.innerHTML = `
-        <div class="unit-title">${escapeHtml(unitName)}</div>
-        <button type="button" class="ghost-btn unit-toggle-btn"></button>
-      `;
-      const unitToggleBtn = head.querySelector(".unit-toggle-btn");
-      const refreshUnitToggleLabel = () => {
-        const allSelected = lessons.every((l) => state.selectedLessonIds.has(l.id));
-        unitToggleBtn.textContent = allSelected ? "取消本单元" : "全选本单元";
-      };
-      refreshUnitToggleLabel();
-
-      unitToggleBtn.addEventListener("click", () => {
-        const allSelected = lessons.every((l) => state.selectedLessonIds.has(l.id));
-        if (allSelected) {
-          lessons.forEach((l) => state.selectedLessonIds.delete(l.id));
-        } else {
-          lessons.forEach((l) => state.selectedLessonIds.add(l.id));
-        }
-        renderSelectView();
+      block.dataset.color = (index - 1) % 4;
+      block.innerHTML = `<div class="unit-header">
+        <h3 class="unit-title">${icon("flag")}${escapeHtml(unitName)}</h3>
+        <button class="unit-toggle-btn" type="button"></button>
+      </div>`;
+      const toggle = block.querySelector(".unit-toggle-btn");
+      toggle.addEventListener("click", () => {
+        const all = lessons.every(l => state.selectedLessonIds.has(l.id));
+        lessons.forEach(l => all ? state.selectedLessonIds.delete(l.id) : state.selectedLessonIds.add(l.id));
+        updateLaunchBar();
       });
-
-      const grid = document.createElement("div");
-      grid.className = "lessons-grid";
-
       for (const lesson of lessons) {
-        const tbCnt = lesson.words.filter((w) => w.source === "textbook").length;
-        const tcCnt = lesson.words.filter((w) => w.source === "teacher").length;
-        const isSelected = state.selectedLessonIds.has(lesson.id);
-        const lastScore = getLessonLastScore(lesson.id);
-
         const card = document.createElement("div");
-        card.className = `lesson-card${isSelected ? " selected" : ""}`;
+        const name = lesson.label.startsWith("语文园地") ? lesson.label : lesson.title;
+        const label = name === lesson.label ? "" : lesson.label;
+        const last = getLessonLastScore(lesson.id);
+        const tb = lesson.words.filter(w => w.source === "textbook").length;
+        const count = lesson.words.length;
+        const desc = `${formatPageLabel(lesson.page)} · 课本 ${tb} 词 · 老师补充 ${count - tb} 词`;
+        card.className = "lesson-card";
+        card.dataset.id = lesson.id;
         card.innerHTML = `
-          <div class="lesson-card-top">
-            <label class="lesson-check-wrap">
-              <input type="checkbox" class="lesson-checkbox" ${isSelected ? "checked" : ""} />
-              <div>
-                <div class="lesson-label-row">
-                  <span class="lesson-code">${escapeHtml(lesson.label)}</span>
-                  <span class="lesson-page">${escapeHtml(formatPageLabel(lesson.page))}</span>
-                </div>
-                <div class="lesson-name">${escapeHtml(lesson.title)}</div>
-              </div>
-            </label>
-          </div>
-          <div class="lesson-counts">
-            ${tbCnt > 0 ? `<span class="cnt-tag tb">课本 ${tbCnt}</span>` : ""}
-            ${tcCnt > 0 ? `<span class="cnt-tag tc">老师补充 ${tcCnt}</span>` : ""}
-            ${lastScore !== null ? `<span class="cnt-tag score">上次 ${lastScore}%</span>` : ""}
-          </div>
-          <div class="lesson-card-foot">
-            <button type="button" class="card-preview-btn">查看词语 (${lesson.words.length})</button>
-            <button type="button" class="card-start-btn">▶ 直接听这课</button>
-          </div>
-        `;
-
-        const cb = card.querySelector(".lesson-checkbox");
-        cb.addEventListener("change", () => {
-          if (cb.checked) state.selectedLessonIds.add(lesson.id);
+          <label class="lesson-check-wrap">
+            <input class="lesson-checkbox" type="checkbox" aria-label="选择${escapeHtml(lesson.label + lesson.title)}">
+            <span class="lesson-info"><span class="lesson-code">${escapeHtml(label)}</span>
+              <span class="lesson-name">${escapeHtml(name)}</span>
+              ${last === null ? "" : `<small>上次 ${Number(last)}%</small>`}
+            </span>
+          </label>
+          <button type="button" class="card-preview-btn" aria-label="查看${escapeHtml(name)}的 ${count} 个词" title="查看词语 · ${escapeHtml(desc)}">${count} 词${icon("right")}</button>
+          <button type="button" class="card-start-btn" aria-label="直接听写${escapeHtml(name)}" title="直接听写这课">${icon("play")}</button>`;
+        card.querySelector("input").addEventListener("change", (ev) => {
+          if (ev.target.checked) state.selectedLessonIds.add(lesson.id);
           else state.selectedLessonIds.delete(lesson.id);
-          card.classList.toggle("selected", cb.checked);
-          refreshUnitToggleLabel();
           updateLaunchBar();
         });
-
         card.querySelector(".card-preview-btn").addEventListener("click", () => {
-          // 跳转查看该课词语前重置筛选，确保目标课可见
-          state.vocabSearch = "";
+          state.vocabSearch = $("vocabSearchInput").value = "";
           state.vocabSourceFilter = "all";
-          $("vocabSearchInput").value = "";
-          $("vocabSourceFilter")
-            .querySelectorAll("button")
-            .forEach((b) => b.classList.toggle("active", b.dataset.value === "all"));
+          markChoice("vocabSourceFilter", "all");
           switchTab("vocab");
-          setTimeout(() => {
-            const target = document.getElementById(`vocab-${lesson.id}`);
-            if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
-          }, 80);
+          $("vocab-" + lesson.id)?.scrollIntoView({ block: "start" });
         });
-
         card.querySelector(".card-start-btn").addEventListener("click", () => {
           const words = collectWordsForLessons([lesson.id], state.sourceFilter);
           if (!words.length) {
-            showToast("本课在当前词源筛选下没有词语，请切换为“全部词语”");
+            showToast("这课没有符合条件的词，请调整听写范围");
             return;
           }
-          startSession({
-            title: `${lesson.label}《${lesson.title}》`,
-            lessonIds: [lesson.id],
-            words,
-          });
+          startSession({title: buildSelectionTitle([lesson.id]), lessonIds: [lesson.id], words});
         });
-
-        grid.appendChild(card);
+        block.append(card);
       }
-
-      block.appendChild(head);
-      block.appendChild(grid);
-      container.appendChild(block);
+      container.append(block);
     }
-
     updateLaunchBar();
   }
 
   function updateLaunchBar() {
-    const ids = Array.from(state.selectedLessonIds);
+    const ids = [...state.selectedLessonIds];
     const words = collectWordsForLessons(ids, state.sourceFilter);
-    const summaryEl = $("selectionSummary");
-    const btn = $("btnStartSelected");
-    const btnText = $("btnStartSelectedText");
+    const total = words.length;
+    const tb = words.filter(w => w.source === "textbook").length;
+    const all = ids.length === state.vocab.lessons.length;
+    $("btnSelectAllLessons").textContent = all ? "取消全选" : "选整册";
+    document.querySelectorAll(".unit-block").forEach(block => {
+      const rows = [...block.querySelectorAll(".lesson-card")];
+      let count = 0;
+      rows.forEach(row => {
+        const selected = state.selectedLessonIds.has(row.dataset.id);
+        row.querySelector("input").checked = selected;
+        row.classList.toggle("selected", selected);
+        if (selected) count++;
+      });
+      const btn = block.querySelector(".unit-toggle-btn");
+      const full = count === rows.length;
+      btn.textContent = full ? "取消全选" : "全选";
+      btn.setAttribute("aria-label", (full ? "取消全选" : "全选") + block.querySelector("h3").textContent);
+      btn.setAttribute("aria-pressed", full ? "true" : count ? "mixed" : "false");
+    });
+    $("launchBar").classList.toggle("hidden", !ids.length);
+    $("view-select").classList.toggle("has-selection", !!ids.length);
+    $("selectionSummary").textContent = `已选 ${ids.length} 课 · ${total} 词`;
+    $("selectionDetails").textContent = total ? `课本 ${tb} 个，老师补充 ${total - tb} 个` : "请调整听写范围";
+    $("btnStartSelected").disabled = !total;
+    $("btnStartSelectedText").textContent = total ? "开始听写" : "暂无词语";
+    const mistakes = Object.keys(state.mistakes).length;
+    $("btnStartMistakesQuick").classList.toggle("hidden", !mistakes);
+    $("btnStartMistakesQuick").disabled = mistakes === 0;
+    const options = [];
+    if (state.sourceFilter !== "all") options.push(state.sourceFilter === "teacher" ? "只听老师补充" : "只听课本词语");
+    if (state.orderMode === "random") options.push("随机顺序");
+    $("activeOptions").classList.toggle("hidden", !options.length);
+    $("activeOptions").innerHTML = options.join(" · ") + icon("down");
+  }
 
-    if (ids.length === 0) {
-      summaryEl.textContent = "请勾选下方课文，或直接点击任意一课的“直接听这课”";
-      btn.disabled = true;
-      btnText.textContent = "开始听写";
-    } else if (words.length === 0) {
-      summaryEl.textContent = `已选 ${ids.length} 课，但在当前词源筛选下暂无词语`;
-      btn.disabled = true;
-      btnText.textContent = "无匹配词语";
-    } else {
-      const tb = words.filter((w) => w.source === "textbook").length;
-      const tc = words.filter((w) => w.source === "teacher").length;
-      summaryEl.textContent = `已选 ${ids.length} 课 · 共 ${words.length} 个词（课本 ${tb} + 老师补充 ${tc}）`;
-      btn.disabled = false;
-      btnText.textContent = `开始听写（${words.length} 词）`;
+  // 打开设置期间不跳词。关闭时仅恢复原本正在运行的倒计时。
+  let resumeTimer = false;
+  function openPrefs(mode) {
+    const practice = $("view-practice").classList.contains("active");
+    const dialog = $("prefs");
+    const full = mode === "settings";
+    const quickTime = mode === "interval";
+    dialog.dataset.mode = mode;
+    $("prefsTitle").textContent = full ? "听写设置" : quickTime ? "自动连播" : "书写方式";
+    $("writingGroup").hidden = !full && mode !== "writing";
+    $("intervalGroup").hidden = !full && !quickTime;
+    $("filtersGroup").hidden = practice || !full;
+    $("voiceSettingsDrawer").hidden = !full;
+    $("homeAutoDelay").hidden = practice;
+    $("setAutoDelay").hidden = !practice;
+    $("donePrefs").hidden = !full;
+    resumeTimer = practice && autoTimerId && !autoTimerPaused;
+    if (resumeTimer) toggleCountdown();
+    syncSettingsUI();
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  }
+
+  function markChoice(id, value) {
+    $(id).querySelectorAll("button").forEach(button => {
+      const pressed = (button.dataset.val ?? button.dataset.value) === String(value);
+      button.classList.toggle("active", pressed);
+      button.setAttribute("aria-pressed", String(pressed));
+    });
+  }
+
+  function setWriting(value) {
+    const inSession = $("view-practice").classList.contains("active") && state.session && !state.session.finished;
+    if (inSession && state.session.writeMode !== value) {
+      captureCurrentHandwriting();
+      state.session.writeMode = value;
+      renderPracticeView();
     }
-
-    const mBtn = $("btnStartMistakesQuick");
-    const mCount = Object.keys(state.mistakes).length;
-    mBtn.textContent = mCount > 0 ? `🔥 专听错词本 (${mCount})` : "🔥 专听错词本";
-    mBtn.disabled = mCount === 0;
+    state.writeMode = value;
+    syncWriteModeUI();
   }
 
   // ================= 视图 2：听写教室 =================
@@ -999,18 +1002,21 @@
     const item = s.items[s.index];
     const total = s.items.length;
 
-    $("stageTitle").textContent = `${s.title} · 整组听写`;
+    $("stageTitle").textContent = s.title;
     const pct = Math.round(((s.index + 1) / total) * 100);
     $("stageProgressFill").style.width = `${Math.max(4, pct)}%`;
     $("stageProgressText").textContent = `第 ${s.index + 1} / ${total} 词`;
 
     const toggleWriteBtn = $("btnToggleWriteMode");
-    toggleWriteBtn.textContent = s.writeMode === "canvas" ? "📄 切回纸笔听写" : "✍️ 屏幕田字格手写";
+    toggleWriteBtn.innerHTML = s.writeMode === "canvas" ? icon("pencil")+"改用纸笔" : icon("phone")+"屏幕手写";
+    stageEl.classList.toggle("is-writing", s.writeMode === "canvas");
     toggleWriteBtn.classList.toggle("active", s.writeMode === "canvas");
 
     syncAutoDelayUI();
 
-    $("curLessonChip").textContent = `${item.lessonLabel}《${item.lessonTitle}》`;
+    $("curLessonChip").textContent = item.lessonLabel;
+    $("curLessonChip").title = item.lessonTitle;
+    $("curLessonChip").hidden = s.lessonIds.length === 1;
     const srcChip = $("curSourceChip");
     srcChip.textContent = item.source === "textbook" ? "课本原有" : "老师补充";
     srcChip.className = `source-chip ${item.source}`;
@@ -1019,14 +1025,12 @@
     charChip.textContent = `${Array.from(item.word).length} 个字`;
     charChip.classList.toggle("hidden", !state.settings.showCharCount);
 
-    const modeChip = $("curWriteModeChip");
-    modeChip.textContent = s.writeMode === "canvas" ? "✍️ 屏幕田字格手写" : "📄 纸笔听写";
-    modeChip.className = `mode-chip${s.writeMode === "canvas" ? " canvas" : ""}`;
+
 
     // 若非正在朗读，保持状态文案干净同步
     if (!isSpeakingWord) {
       $("btnReplayWord").classList.remove("playing");
-      $("speakerLabel").textContent = "点击重读";
+      $("speakerLabel").textContent = "再听一遍";
       updateIdleAudioStatus();
     }
 
@@ -1038,9 +1042,11 @@
     pyEl.textContent = item.pinyin || "（暂无拼音）";
     pyEl.classList.toggle("hidden", !showPy);
     pyBtn.classList.toggle("hidden", item.revealed);
-    pyBtn.textContent = item.pinyinShown ? "🙈 隐藏拼音" : "💡 看拼音提示";
+    pyBtn.textContent = item.pinyinShown ? "隐藏拼音" : "看拼音";
 
-    peekBtn.textContent = item.revealed ? "🙈 藏起答案" : "👁 偷看答案";
+    peekBtn.innerHTML = icon("eye") + (item.revealed ? "隐藏答案" : "看答案");
+    pyBtn.setAttribute("aria-pressed", String(showPy));
+    peekBtn.setAttribute("aria-pressed", String(item.revealed));
     peekBtn.classList.toggle("active", item.revealed);
 
     // 标准答案楷体田字格（仅在主动点击“偷看答案”时展示；纸笔模式默认绝不出现空白问号红框）
@@ -1092,14 +1098,14 @@
     const prevBtn = document.createElement("button");
     prevBtn.type = "button";
     prevBtn.className = "ghost-btn";
-    prevBtn.textContent = "← 上一个词";
+    prevBtn.innerHTML = icon("left") + "上一个词";
     prevBtn.disabled = s.index === 0;
     prevBtn.addEventListener("click", goPrevWord);
 
     const nextBtn = document.createElement("button");
     nextBtn.type = "button";
     nextBtn.className = "primary-cta";
-    nextBtn.textContent = isLast ? "✅ 全部听完，进入批改" : "写好了，听下一个 ▶";
+    nextBtn.innerHTML = isLast ? "对照批改" + icon("check") : "下一个词" + icon("next");
     nextBtn.addEventListener("click", () => {
       unlockSharedAudio(false);
       advanceToNextWord();
@@ -1136,6 +1142,7 @@
     } else {
       stopAudioAndTimer();
       s.finished = true;
+      window.scrollTo(0,0);
       // 整组听写默认先全标“写对”，在统一批改单里点错词即可标红收进错词本
       s.items.forEach((it) => {
         if (it.status === "pending") it.status = "right";
@@ -1222,13 +1229,16 @@
     globalStrokeOrder = [];
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cssSize = window.innerWidth <= 480 ? 108 : window.innerWidth <= 720 ? 124 : 148;
+    // 固定笔画坐标，横竖屏切换只调整显示大小。
+    const cssSize = 148;
+    grid.style.setProperty("--cells", String(Math.min(4, charCount)));
 
     for (let idx = 0; idx < charCount; idx++) {
       const cellEl = document.createElement("div");
       cellEl.className = "canvas-cell";
 
       const canvas = document.createElement("canvas");
+      canvas.setAttribute("aria-label", `手写第 ${idx + 1} 个字`);
       canvas.width = cssSize * dpr;
       canvas.height = cssSize * dpr;
       const ctx = canvas.getContext("2d");
@@ -1294,7 +1304,8 @@
       const clearBtn = document.createElement("button");
       clearBtn.type = "button";
       clearBtn.className = "canvas-cell-clear";
-      clearBtn.title = "清空这一格";
+      clearBtn.title = `清空第 ${idx + 1} 格`;
+      clearBtn.setAttribute("aria-label", clearBtn.title);
       clearBtn.textContent = "×";
       clearBtn.addEventListener("click", () => {
         cellObj.strokes = [];
@@ -1350,20 +1361,12 @@
     $("sumWrong").textContent = wrongCount;
     $("sumRate").textContent = `${rate}%`;
 
-    $("summaryStars").textContent = rate >= 95 ? "⭐⭐⭐" : rate >= 80 ? "⭐⭐" : "⭐";
-    $("summaryHeadline").textContent =
-      rate === 100
-        ? "太棒了！全部听写完成，目前全对！"
-        : `听写完成！当前正确率 ${rate}%（错 ${wrongCount} 词）`;
-
-    $("reviewTip").innerHTML = hasHandwritingMode
-      ? "👇 请对照下方<strong>标准答案与孩子手写记录</strong>，<strong>点一下写错的词即可标红并自动收入错词本</strong>，再点一次可改回写对："
-      : "👇 请对照孩子的听写本，<strong>点一下写错的词即可标红并自动收入错词本</strong>，再点一次可改回写对：";
+    $("reviewTip").textContent = "点一下写错的词，自动加入错词本。再点一次可取消。";
 
     const wrongBtn = $("btnPracticeWrongOnly");
     if (wrongCount > 0) {
       wrongBtn.classList.remove("hidden");
-      wrongBtn.textContent = `🔥 只重听写错的 ${wrongCount} 个词`;
+      wrongBtn.textContent = `重听错词 (${wrongCount})`;
     } else {
       wrongBtn.classList.add("hidden");
     }
@@ -1377,6 +1380,17 @@
       const hasSnaps = item.snapshots && item.snapshots.length > 0;
       const card = document.createElement("div");
       card.className = `review-card${isWrong ? " wrong" : ""}`;
+      card.tabIndex = 0;
+      card.setAttribute("role","checkbox");
+      card.setAttribute("aria-checked",String(isWrong));
+      card.setAttribute("aria-label", `第 ${idx+1} 词 ${item.word}，标记为错词`);
+      card.addEventListener("keydown", ev => {
+        if (ev.target === card && ["Enter","Space"].includes(ev.code)) {
+          ev.preventDefault();
+          card.click();
+          grid.children[idx].focus({preventScroll:true});
+        }
+      });
 
       if (hasHandwritingMode) {
         card.innerHTML = `
@@ -1388,7 +1402,7 @@
             <div class="review-std-col">
               <div class="review-std-top">
                 <span class="review-col-label">标准答案</span>
-                <button type="button" class="tiny-btn review-play-btn" title="重听读音">🔊</button>
+                <button type="button" class="tiny-btn review-play-btn" title="重听读音" aria-label="重听${escapeHtml(item.word)}">${icon("audio")}</button>
               </div>
               <div class="review-word-py">${escapeHtml(item.pinyin)}</div>
               <div class="review-word-han">${escapeHtml(item.word)}</div>
@@ -1416,7 +1430,7 @@
               <div class="review-word-py">${escapeHtml(item.pinyin)}</div>
               <div class="review-word-han">${escapeHtml(item.word)}</div>
             </div>
-            <button type="button" class="tiny-btn review-play-btn" title="重听读音">🔊</button>
+            <button type="button" class="tiny-btn review-play-btn" title="重听读音" aria-label="重听${escapeHtml(item.word)}">${icon("audio")}</button>
           </div>
         `;
       }
@@ -1520,6 +1534,8 @@
     );
 
     $("btnDictateAllMistakes").disabled = list.length === 0;
+    document.querySelector(".mistakes-actions").hidden = list.length === 0;
+    $("btnClearHistory").hidden = !state.history.length;
     $("btnClearAllMistakes").disabled = list.length === 0;
 
     const container = $("mistakesContainer");
@@ -1528,9 +1544,9 @@
     if (!list.length) {
       container.innerHTML = `
         <div class="empty-card" style="grid-column: 1 / -1; margin: 0;">
-          <div class="empty-icon">🎉</div>
-          <h2>错词本空空如也！</h2>
-          <p>太厉害了，目前没有写错的词语。听写批改时标错的词语会自动收集到这里。</p>
+          <div class="empty-icon">${icon("note")}</div>
+          <h2>暂时没有错词</h2>
+          <p>批改时点一下写错的词，就可以在这里重听。</p>
         </div>
       `;
     } else {
@@ -1545,8 +1561,8 @@
           <div class="mistake-py">${escapeHtml(item.pinyin)}</div>
           <div class="mistake-word" title="点击听发音">${escapeHtml(item.word)}</div>
           <div class="mistake-foot">
-            <button type="button" class="tiny-btn play-m-btn">🔊 听读音</button>
-            <button type="button" class="tiny-btn mastered-btn">✓ 已掌握移出</button>
+            <button type="button" class="tiny-btn play-m-btn">${icon("audio")}听读音</button>
+            <button type="button" class="tiny-btn mastered-btn">${icon("check")}已掌握</button>
           </div>
         `;
         card.querySelector(".mistake-word").addEventListener("click", () => quickPlayWord(item));
@@ -1600,22 +1616,11 @@
 
     $("editModeBanner").classList.toggle("hidden", !state.editMode);
     $("btnResetVocab").classList.toggle("hidden", !state.editMode);
-    $("btnToggleEditMode").textContent = state.editMode ? "✅ 退出编辑" : "✏️ 编辑/微调词库";
+    $("btnToggleEditMode").innerHTML = state.editMode ? icon("check")+"完成" : icon("pencil")+"编辑";
 
     // 快捷跳转条
     const jumpBar = $("lessonJumpBar");
-    jumpBar.innerHTML = "";
-    for (const lesson of state.vocab.lessons) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "jump-chip";
-      btn.textContent = lesson.label;
-      btn.addEventListener("click", () => {
-        const el = document.getElementById(`vocab-${lesson.id}`);
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
-      jumpBar.appendChild(btn);
-    }
+    jumpBar.replaceChildren(new Option("选择课文", ""));
 
     const listEl = $("vocabListContainer");
     listEl.innerHTML = "";
@@ -1649,6 +1654,7 @@
       if (!filteredWords.length && !state.editMode) continue;
 
       totalShown += filteredWords.length;
+      jumpBar.add(new Option(`${lesson.label}  ${lesson.title}`, lesson.id));
 
       const card = document.createElement("div");
       card.className = "vocab-lesson-card";
@@ -1666,14 +1672,14 @@
             <span class="cnt-tag tb">课本 ${tbCnt}</span>
             <span class="cnt-tag tc">补充 ${tcCnt}</span>
           </div>
-          <div class="no-print" style="display:flex; gap:8px;">
+          <div class="vocab-lesson-buttons no-print">
             ${state.editMode ? `<button type="button" class="ghost-btn add-word-btn">+ 加词</button>` : ""}
-            <button type="button" class="card-start-btn start-this-lesson-btn">▶ 听写这课</button>
+            <button type="button" class="card-start-btn start-this-lesson-btn">${icon("play")}听这课</button>
           </div>
         </div>
         ${
           lesson.note
-            ? `<div class="vocab-lesson-note">📌 核对说明：${escapeHtml(lesson.note)}</div>`
+            ? `<div class="vocab-lesson-note">${escapeHtml(lesson.note)}</div>`
             : ""
         }
         <div class="word-chips-grid"></div>
@@ -1688,7 +1694,7 @@
       card.querySelector(".start-this-lesson-btn").addEventListener("click", () => {
         const words = collectWordsForLessons([lesson.id], "all");
         startSession({
-          title: `${lesson.label}《${lesson.title}》`,
+          title: buildSelectionTitle([lesson.id]),
           lessonIds: [lesson.id],
           words,
         });
@@ -1698,6 +1704,12 @@
       for (const w of filteredWords) {
         const chip = document.createElement("div");
         chip.className = `word-chip ${w.source}`;
+        chip.tabIndex = 0;
+        chip.setAttribute("role", "button");
+        chip.setAttribute("aria-label", (state.editMode ? "编辑" : "朗读") + w.word);
+        chip.addEventListener("keydown", e => {
+          if (["Space","Enter"].includes(e.code)) { e.preventDefault(); chip.click(); }
+        });
         chip.title = w.note ? `备注：${w.note}（点击朗读）` : "点击朗读发音";
         chip.innerHTML = `
           <div class="word-chip-body">
@@ -1705,8 +1717,8 @@
             <span class="word-chip-han">${escapeHtml(w.word)}</span>
           </div>
           ${w.source === "teacher" ? `<span class="word-chip-badge">补充</span>` : ""}
-          ${w.note ? `<span class="word-chip-note-dot" title="${escapeHtml(w.note)}">📌</span>` : ""}
-          ${state.editMode ? `<button type="button" class="word-chip-edit-btn no-print">✎</button>` : ""}
+          ${w.note ? `<span class="word-chip-note-dot" title="${escapeHtml(w.note)}">•</span>` : ""}
+          ${state.editMode ? `<span class="word-chip-edit-btn no-print">${icon("pencil")}</span>` : ""}
         `;
 
         chip.addEventListener("click", () => {
@@ -1714,6 +1726,7 @@
             openWordModal(lesson.id, w.id);
           } else {
             quickPlayWord(w);
+            if (w.note) showToast(w.note);
           }
         });
 
@@ -1726,7 +1739,7 @@
     if (totalShown === 0 && !state.editMode) {
       listEl.innerHTML = `
         <div class="empty-card">
-          <div class="empty-icon">🔍</div>
+          <div class="empty-icon">${icon("search")}</div>
           <h2>没有找到匹配的词语</h2>
           <p>换个关键词或切换筛选条件试试看。</p>
         </div>
@@ -1777,9 +1790,9 @@
     if (!el) return;
     el.querySelectorAll("button").forEach((btn) => {
       btn.addEventListener("click", () => {
-        el.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
+        markChoice(containerId, btn.dataset.value ?? btn.dataset.val);
         onSelect(btn.dataset.value !== undefined ? btn.dataset.value : btn.dataset.val);
+        if ($("prefs").open && $("prefs").dataset.mode !== "settings") $("prefs").close();
       });
     });
   }
@@ -1789,8 +1802,26 @@
     document.querySelectorAll(".nav-btn").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
-    $("brandHomeBtn").addEventListener("click", () => switchTab("select"));
-    $("statMistakeCard").addEventListener("click", () => switchTab("mistakes"));
+    $("brandHomeBtn").addEventListener("click", () => {
+      catalogTop = 0;
+      switchTab("select");
+    });
+    $("unitFilter").addEventListener("change", renderSelectView);
+    $("lessonJumpBar").addEventListener("change", e => {
+      const id = e.target.value;
+      if (id) $("vocab-" + id)?.scrollIntoView({block:"start"});
+      e.target.value = "";
+    });
+    document.querySelectorAll("[data-open]").forEach(btn => {
+      btn.addEventListener("click", () => openPrefs(btn.dataset.open));
+    });
+    const prefs = $("prefs");
+    $("closePrefs").onclick = $("donePrefs").onclick = () => prefs.close();
+    prefs.addEventListener("click", ev => { if (ev.target === prefs) prefs.close(); });
+    prefs.addEventListener("close", () => {
+      if (resumeTimer && autoTimerPaused) toggleCountdown();
+      resumeTimer = false;
+    });
     $("btnGoSelectFromEmpty").addEventListener("click", () => switchTab("select"));
 
     // 选课配置
@@ -1800,22 +1831,23 @@
     });
     bindSegmented("orderMode", (val) => {
       state.orderMode = val;
+      updateLaunchBar();
     });
     bindSegmented("homeAutoDelay", (val) => {
       applyAutoDelay(val);
     });
     bindSegmented("writeMode", (val) => {
-      state.writeMode = val;
-      syncWriteModeUI();
+      setWriting(val);
     });
 
     $("btnSelectAllLessons").addEventListener("click", () => {
-      state.vocab.lessons.forEach((l) => state.selectedLessonIds.add(l.id));
-      renderSelectView();
+      if (state.selectedLessonIds.size === state.vocab.lessons.length) state.selectedLessonIds.clear();
+      else state.vocab.lessons.forEach((l) => state.selectedLessonIds.add(l.id));
+      updateLaunchBar();
     });
     $("btnClearSelection").addEventListener("click", () => {
       state.selectedLessonIds.clear();
-      renderSelectView();
+      updateLaunchBar();
     });
     $("btnRandom20").addEventListener("click", () => {
       const allIds = state.vocab.lessons.map((l) => l.id);
@@ -1863,54 +1895,34 @@
     });
     $("btnToggleWriteMode").addEventListener("click", () => {
       if (!state.session || state.session.finished) return;
-      captureCurrentHandwriting();
-      state.session.writeMode = state.session.writeMode === "canvas" ? "paper" : "canvas";
-      state.writeMode = state.session.writeMode;
-      syncWriteModeUI();
-      renderPracticeView();
-    });
-    $("btnOpenSettings").addEventListener("click", () => {
-      const drawer = $("voiceSettingsDrawer");
-      const nowHidden = drawer.classList.toggle("hidden");
-      $("btnOpenSettings").classList.toggle("active", !nowHidden);
+      setWriting(state.session.writeMode === "canvas" ? "paper" : "canvas");
     });
 
-    // 常驻自动连播控制条 + 语音设置项
+    // 选课和听写共用一个设置面板
     bindSegmented("setAutoDelay", (val) => {
       applyAutoDelay(val);
     });
     bindSegmented("setRepeatCount", (val) => {
       state.settings.repeatCount = Number(val);
       saveSettings();
-      showToast(`已设为每词朗读 ${val} 遍`);
+
     });
     bindSegmented("setSpeechRate", (val) => {
       state.settings.speechRate = Number(val);
       saveSettings();
-      showToast("语速已更新");
+
     });
     $("chkShowCharCount").addEventListener("change", (ev) => {
       state.settings.showCharCount = ev.target.checked;
       saveSettings();
-      renderPracticeView();
+      if ($("view-practice").classList.contains("active")) renderPracticeView();
     });
     $("chkEnableChime").addEventListener("change", (ev) => {
       state.settings.enableChime = ev.target.checked;
       saveSettings();
     });
 
-    $("btnPauseAuto").addEventListener("click", () => {
-      if (!autoTimerId || !state.session || state.session.finished) return;
-      autoTimerPaused = !autoTimerPaused;
-      autoTimerLastTick = Date.now();
-      $("btnPauseAuto").textContent = autoTimerPaused ? "继续计时" : "暂停计时";
-      $("autoTimerWrap").classList.toggle("paused", autoTimerPaused);
-      const isLast = state.session.index === state.session.items.length - 1;
-      const secLeft = Math.max(1, Math.ceil(autoTimerRemainingMs / 1000));
-      $("autoTimerText").textContent = formatCountdownText(secLeft, isLast, autoTimerPaused);
-      updateIdleAudioStatus();
-      if (!autoTimerPaused) unlockSharedAudio(false);
-    });
+    $("btnPauseAuto").addEventListener("click", toggleCountdown);
 
     // 手写工具
     $("btnUndoStroke").addEventListener("click", () => {
@@ -2073,12 +2085,17 @@
     });
 
     // 键盘快捷键（电脑端听写极顺手）
+    let keyboardFocus = false;
+    document.addEventListener("pointerdown", () => keyboardFocus = false, true);
     document.addEventListener("keydown", (ev) => {
+      if (ev.code === "Tab") keyboardFocus = true;
+      if ($("prefs").open || ev.ctrlKey || ev.metaKey || ev.altKey) return;
       if (!$("wordModal").classList.contains("hidden")) {
         if (ev.code === "Escape") closeWordModal();
         return;
       }
-      if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+      if (["Space","Enter"].includes(ev.code) && keyboardFocus && document.activeElement?.matches("button")) return;
       if (!$("view-practice").classList.contains("active")) return;
       if (!state.session || state.session.finished) return;
 

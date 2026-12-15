@@ -7,378 +7,257 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="三年级听写" />
-  <meta name="theme-color" content="#216b55" />
+  <meta name="theme-color" content="#087d64" />
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='24' fill='%23216b55'/%3E%3Crect x='14' y='14' width='100' height='100' rx='14' fill='%23fffdf9' stroke='%23d44d46' stroke-width='5'/%3E%3Cline x1='64' y1='14' x2='64' y2='114' stroke='%23e8a49f' stroke-width='3' stroke-dasharray='6 6'/%3E%3Cline x1='14' y1='64' x2='114' y2='64' stroke='%23e8a49f' stroke-width='3' stroke-dasharray='6 6'/%3E%3Ctext x='64' y='84' text-anchor='middle' font-size='64' font-family='STKaiti,KaiTi,serif' font-weight='700' fill='%23175240'%3E%E5%90%AC%3C/text%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="manifest" href="manifest.json" />
-  <title>三年级上册 · 语文词语听写</title>
-  <link rel="stylesheet" href="styles.css" />
+  <title>语文听写 · 三年级上册</title>
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- 顶部导航栏 -->
-    <header class="topbar no-print">
-      <div class="brand" id="brandHomeBtn" title="返回选课">
-        <div class="brand-logo" aria-hidden="true">
-          <span class="mini-tianzige">听</span>
-        </div>
-        <div class="brand-text">
-          <h1>三年级上册 · 语文听写</h1>
-          <p id="brandSubtitle">统编版（2025秋新版）· 课本与老师补充全收录</p>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="symbols"><defs><symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6C8 3 5 4 2 4.5v15c4-1 7-1 10 1 3-2 6-2 10-1v-15C18 4 16 3 12 6v14"/></symbol><symbol id="i-note" viewBox="0 0 24 24"><rect x="5" y="3" width="16" height="18" rx="3"/><path d="M3 7h4M3 12h4M3 17h4M11 8h6m-6 4h4"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v9a2 2 0 0 1-2 2h-5v-7h-4v7H5a2 2 0 0 1-2-2Z"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M6.5 4.9q0-1.8 1.6-.9l12 7.2q1.2.8 0 1.6L8.1 20q-1.6.9-1.6-.9Z" fill="currentColor" stroke="none"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6"/></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="m4 15 12-12a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1Zm10-10 5 5M4 15l5 5"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol><symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q2 0 4-3m6-7q1-2 3-2h3m-3-3 3 3-3 3"/></symbol><symbol id="i-audio" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13-.6a5 5 0 0 1 0 7.2m3-11a10 10 0 0 1 0 14.8"/></symbol><symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 16v-4a9 9 0 0 1 18 0v4"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol><symbol id="i-undo" viewBox="0 0 24 24"><path d="m9 5-6 6 6 6M4 11h10q7 0 7 8"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol><symbol id="i-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5m-12 9H3V9h18v8h-3M6 14h12v7H6Zm11-2h1"/></symbol><symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></symbol><symbol id="i-flag" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 4q0-2 2-2h12q2 0 2 2v17q0 2-2 1l-6-4-6 4q-2 1-2-1Z"/><path d="M9 7h6" stroke="white" stroke-linecap="round"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1"/></symbol></defs></svg>
+  <header class="topbar no-print">
+    <div class="top-inner">
+      <button class="brand" id="brandHomeBtn" aria-label="语文听写，回到选课">
+        <span class="brand-logo"><svg class="ico ico-headphones" aria-hidden="true"><use href="#i-headphones"/></svg></span>
+        <strong>语文听写</strong><span id="brandSubtitle">三年级上册</span>
+      </button>
+      <nav class="main-nav" aria-label="主导航">
+        <button class="nav-btn active" data-tab="select" aria-current="page"><svg class="ico ico-home" aria-hidden="true"><use href="#i-home"/></svg><span>选课</span></button>
+        <button class="nav-btn hidden" data-tab="practice" id="navPracticeBtn"><svg class="ico ico-headphones" aria-hidden="true"><use href="#i-headphones"/></svg><span id="resumeLabel">听写中</span><span class="nav-dot hidden" id="activeSessionDot"></span></button>
+        <button class="nav-btn" data-tab="vocab"><svg class="ico ico-book" aria-hidden="true"><use href="#i-book"/></svg><span>词语表</span></button>
+        <button class="nav-btn" data-tab="mistakes"><svg class="ico ico-note" aria-hidden="true"><use href="#i-note"/></svg><span>错词本</span><span class="nav-badge hidden" id="mistakeBadge">0</span></button>
+      </nav>
+    </div>
+  </header>
+  <main class="app-shell">
+    <section class="view active" id="view-select">
+      <div class="welcome">
+        <svg class="landscape" viewBox="0 0 660 210" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+   <linearGradient id="field" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#9edcaa" stop-opacity="0"/><stop offset=".45" stop-color="#a3dda9"/><stop offset="1" stop-color="#81d4a8"/></linearGradient>
+   <linearGradient id="fur" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff5e4"/></linearGradient>
+   <linearGradient id="cover" x1=".4" y1="0" x2=".6" y2="1"><stop stop-color="#ffbf56"/><stop offset="1" stop-color="#ff913a"/></linearGradient>
+   <g id="bloom"><path fill="#fffdf4" d="M0-3C-8-11-10 0-4 0c-10 6 4 10 4 3 1 8 14 3 5-3 8 0 4-11-2-4 1-8-7-7-3 1Z"/><circle fill="#ffbc39" r="2.8"/></g>
+   <g id="twinkle"><path fill="#ffb940" d="M0-12Q1-2 9 0 1 1 0 11-1 1-9 0-1-2 0-12Z"/></g>
+   <g id="little-leaf"><path d="M0 0q-25-30-17-34T0-6q5-46 16-43T2-5q23-28 28-20T0 0Z" fill="#55bf90"/></g>
+ </defs>
+ <circle cx="550" cy="47" r="32" fill="#ffdf89"/>
+ <path d="M477 73q-1-12 17-13c0-21 27-28 36-10 13-12 31-5 32 9 14-3 22 4 22 13Z" fill="#fff" opacity=".86"/>
+ <path d="M100 78q0-12 16-12c1-15 13-22 27-14 9-29 50-18 50 8 13-4 23 4 24 17Z" fill="white" opacity=".76"/>
+ <path d="M82 141q47-29 80-17c71 24 110-30 162-12 56 20 77-9 126-5 96 8 134-53 216-24v128H65Z" fill="#b4e6cf" opacity=".65"/>
+ <path d="M0 182q93-37 140-21c86 29 130-38 210-21s149-3 214-24q47-15 100-5v106H0Z" fill="url(#field)"/>
+ <path class="trail" d="M59 165Q18 117 97 118c42 1 75 30 88 2 13-26-22-30-13-8 14 34 61-1 75-32" stroke="#89cbbd" stroke-dasharray="5 7" stroke-width="2" stroke-linecap="round"/>
+ <g class="plane" stroke-width="3" stroke="#275955" stroke-linejoin="round" stroke-linecap="round">
+  <path d="m226 53 61-14-30 41-9-16Z" fill="#fffef8"/><path d="m248 64 39-25-40 37Z" fill="#a4e0ce"/><path d="m247 76 7-3"/>
+ </g>
+ <g stroke-linecap="round" stroke-linejoin="round">
+  <path d="M611 170q-9 0-6-17-18-6-9-24 3-6 10-8-3-14 10-21 0-20 15-18 13 2 13 23 7 14 1 21 13 10 8 23-6 18-42 21Z" fill="#60be93"/>
+  <path d="M626 177v-61m-12 19 12 12 14-22" stroke="#399875" stroke-width="4"/>
+  <path d="M189 210q102-59 234-44c125 15 159-12 245-20v69Z" fill="#84d594"/>
+  <use href="#little-leaf" transform="translate(318 196) rotate(-42) scale(1.32)"/>
+  <use href="#little-leaf" transform="translate(516 196) rotate(32) scale(1.15)"/>
+  <path d="M223 212Q332 174 399 183c67 9 118-18 191-9 30 3 58 12 79 14v24Z" fill="#69ca95"/>
+  <ellipse cx="411" cy="201" rx="117" ry="8" fill="#3baf80" opacity=".6"/>
+  <g transform="translate(411 0)" stroke="#214b45" stroke-width="4">
+   <path d="M-53 182q-4-32 27-50h51q34 16 29 50l-8 13h-92Z" fill="#208973"/>
+   <path d="M-38 71C-56 34-56 13-42 10c17-4 23 22 29 49M11 60C19 17 29 3 42 8c15 6 10 34-7 64" fill="url(#fur)"/>
+   <path d="M-35 60q-14-36-7-38c6-1 13 18 16 34M22 57q10-42 17-38c5 4-2 26-10 41" fill="#ffb2a2" stroke="none"/>
+   <path d="M-67 111C-70 23 68 23 67 111" stroke-width="15"/>
+   <path d="M-67 111C-70 23 68 23 67 111" stroke="#18a487" stroke-width="8"/>
+   <path d="M-55 72Q-39 45 0 46q40 1 54 26" stroke="#90e6bf" stroke-width="2.5"/>
+   <path d="M-61 107C-61 74-37 55 0 55c38 0 61 20 61 52 12 32-15 51-61 51s-75-20-61-51Z" fill="url(#fur)"/>
+   <path d="M-57 124q9 23 57 24 49 0 58-22-4 27-58 29-50-1-57-31Z" stroke="none" fill="#ffe2be"/>
+   <g id="cup">
+    <rect x="-79" y="94" width="19" height="35" rx="9" fill="#ffc048"/>
+    <rect x="-72" y="84" width="22" height="54" rx="11" fill="#1c9b81"/>
+    <path d="M-65 99v13" stroke="#8de3c7" stroke-width="4"/>
+   </g><use href="#cup" transform="scale(-1 1)"/>
+   <g stroke="none">
+    <ellipse cx="-34" cy="120" rx="10" ry="6" fill="#ffb1a0"/><ellipse cx="34" cy="120" rx="10" ry="6" fill="#ffb1a0"/>
+    <g id="eye"><ellipse cx="-23" cy="104" rx="5" ry="7" fill="#203d39"/><circle cx="-24" cy="101" r="1.7" fill="white"/></g><use href="#eye" transform="scale(-1 1)"/>
+    <path d="M-4 112q4-3 8 0-4 7-8 0Z" fill="#21413f"/>
+   </g>
+   <path d="M-10 118q4 5 10-2 6 7 10 2" stroke-width="3.1"/>
+   <path d="M-52 138q23-5 52 10 29-15 52-10v46H-52Z" fill="#fffdf3" stroke-width="3"/>
+   <path d="M-59 143q32 0 59 11 27-11 59-11l-5 46q-27 1-54 12-28-11-54-12Z" fill="url(#cover)"/>
+   <path d="M0 155v43" stroke-width="3"/>
+   <path d="M-48 153q19 1 37 8m20 0q16-6 38-8" stroke="#ffda83" stroke-width="3"/>
+   <path d="m26 150 1 18 5-5 5 3-1-18" fill="#208973" stroke-width="2.5"/>
+   <g id="paw"><path d="M-57 161q-17 7-9 22 9 12 23 4 8-5 1-17-4-14-15-9Z" fill="#fff9ea" stroke-width="3.5"/></g>
+   <use href="#paw" transform="scale(-1 1)"/>
+  </g>
+  <path d="M534 118V94l18-5v21" stroke="#18896e" stroke-width="5"/><g fill="#18896e"><ellipse cx="528" cy="118" rx="8" ry="6" transform="rotate(-20 528 118)"/><ellipse cx="546" cy="111" rx="8" ry="6" transform="rotate(-20 546 111)"/></g>
+  <path d="m311 123-6-23 11 3" stroke="#fd9354" stroke-width="5"/><ellipse fill="#fd9354" cx="306" cy="125" rx="8" ry="6" transform="rotate(-20 306 125)"/>
+ </g>
+ <use href="#twinkle" x="310" y="66"/><use href="#twinkle" x="495" y="58"/><use href="#twinkle" x="503" y="135"/>
+ <use href="#bloom" x="266" y="177"/><use href="#bloom" transform="translate(290 189) scale(.6)"/><use href="#bloom" x="559" y="168"/><use href="#bloom" transform="translate(577 157) scale(.66)"/><use href="#bloom" transform="translate(628 194) scale(1.3)"/>
+ <use href="#bloom" transform="translate(167 193) scale(.7)"/><use href="#bloom" transform="translate(527 191) scale(.6)"/>
+</svg>
+
+        <div class="welcome-content">
+          <span class="mobile-grade">三年级上册</span>
+          <h1>今天听写<span>哪一课<svg viewBox="0 0 118 10" aria-hidden="true"><path d="M3 7Q48 0 115 6" stroke="#ffbf4e" stroke-width="5" fill="none" stroke-linecap="round"/></svg></span>？</h1>
+          <div class="quick-prefs">
+            <button id="openWriting" data-open="writing" aria-haspopup="dialog"><svg class="ico ico-pencil" aria-hidden="true"><use href="#i-pencil"/></svg><span id="homeWriteLabel">纸笔听写</span><svg class="ico ico-down" aria-hidden="true"><use href="#i-down"/></svg></button>
+            <button id="openInterval" data-open="interval" aria-haspopup="dialog"><svg class="ico ico-clock" aria-hidden="true"><use href="#i-clock"/></svg><span id="homeDelayLabel">手动切词</span><svg class="ico ico-down" aria-hidden="true"><use href="#i-down"/></svg></button>
+            <button class="settings-entry" data-open="settings" title="听写设置" aria-label="听写设置" aria-haspopup="dialog"><svg class="ico ico-settings" aria-hidden="true"><use href="#i-settings"/></svg><span>更多设置</span></button>
+          </div>
         </div>
       </div>
-
-      <nav class="main-nav" aria-label="主导航">
-        <button class="nav-btn active" data-tab="select">
-          <span class="nav-ico">📚</span><span>选课听写</span>
-        </button>
-        <button class="nav-btn" data-tab="practice" id="navPracticeBtn">
-          <span class="nav-ico">🎧</span><span>听写教室</span>
-          <span class="nav-dot hidden" id="activeSessionDot"></span>
-        </button>
-        <button class="nav-btn" data-tab="vocab">
-          <span class="nav-ico">📖</span><span>词语总表</span>
-        </button>
-        <button class="nav-btn" data-tab="mistakes">
-          <span class="nav-ico">📝</span><span>错词本</span>
-          <span class="nav-badge hidden" id="mistakeBadge">0</span>
-        </button>
-      </nav>
-    </header>
-
-    <main class="main-content">
-      <!-- ================= 视图 1：选课听写 ================= -->
-      <section class="view active" id="view-select">
-        <!-- 顶部统计与快捷操作 -->
-        <div class="stats-strip">
-          <div class="stat-card">
-            <div class="stat-num" id="statTotalWords">349</div>
-            <div class="stat-label">全册词库总计</div>
-          </div>
-          <div class="stat-card accent-green">
-            <div class="stat-num" id="statTextbookWords">250</div>
-            <div class="stat-label">课本原有词语</div>
-          </div>
-          <div class="stat-card accent-orange">
-            <div class="stat-num" id="statTeacherWords">99</div>
-            <div class="stat-label">老师手写补充</div>
-          </div>
-          <div class="stat-card accent-red clickable" id="statMistakeCard" title="点击查看错词本">
-            <div class="stat-num" id="statMistakeWords">0</div>
-            <div class="stat-label">待攻克错词</div>
-          </div>
+      <div class="catalog-tools">
+        <div class="catalog-left">
+          <h2>课文目录</h2>
+          <label class="picker unit-picker"><span id="unitLabel">全部单元</span><svg class="ico ico-down" aria-hidden="true"><use href="#i-down"/></svg><select id="unitFilter" aria-label="筛选单元"></select></label>
         </div>
+        <div class="quick-actions">
+          <button type="button" id="btnStartMistakesQuick" class="quick-wrong hidden"><svg class="ico ico-note" aria-hidden="true"><use href="#i-note"/></svg><span>练错词</span></button>
+          <button type="button" id="btnRandom20"><svg class="ico ico-shuffle" aria-hidden="true"><use href="#i-shuffle"/></svg><span>随机 20 词</span></button>
+          <button type="button" id="btnSelectAllLessons">选整册</button>
+        </div>
+      </div>
+      <button class="active-options hidden" id="activeOptions" data-open="settings"></button>
+      <div id="unitLessonsContainer" class="units-container"></div>
+      <div class="launch-bar hidden" id="launchBar">
+        <div class="selection-info">
+          <button class="dock-settings" data-open="settings" aria-label="听写设置"><svg class="ico ico-settings" aria-hidden="true"><use href="#i-settings"/></svg></button>
+          <div><strong id="selectionSummary" aria-live="polite"></strong><span id="selectionDetails"></span></div>
+          <button id="btnClearSelection" class="link-btn">清空</button>
+        </div>
+        <button class="primary-cta" id="btnStartSelected" disabled><svg class="ico ico-play" aria-hidden="true"><use href="#i-play"/></svg><span id="btnStartSelectedText">开始听写</span></button>
+      </div>
+    </section>
 
-        <!-- 听写设置与一键开考控制板 -->
-        <div class="control-panel">
-          <div class="control-row">
-            <div class="control-group">
-              <span class="ctrl-title">词源范围</span>
-              <div class="segmented" id="sourceFilter">
-                <button type="button" class="seg-btn active" data-value="all">全部词语</button>
-                <button type="button" class="seg-btn" data-value="textbook">仅课本原有</button>
-                <button type="button" class="seg-btn" data-value="teacher">仅老师补充</button>
-              </div>
-            </div>
-
-            <div class="control-group">
-              <span class="ctrl-title">出题顺序</span>
-              <div class="segmented" id="orderMode">
-                <button type="button" class="seg-btn active" data-value="sequential">按课顺序</button>
-                <button type="button" class="seg-btn" data-value="random">随机打乱</button>
-              </div>
-            </div>
-
-            <div class="control-group control-group-wide">
-              <span class="ctrl-title">自动连播（读完停顿几秒自动播下一词）</span>
-              <div class="segmented" id="homeAutoDelay">
-                <button type="button" class="seg-btn active" data-val="0">手动切下一词</button>
-                <button type="button" class="seg-btn" data-val="6">6秒</button>
-                <button type="button" class="seg-btn" data-val="8">8秒</button>
-                <button type="button" class="seg-btn" data-val="10">10秒</button>
-                <button type="button" class="seg-btn" data-val="15">15秒</button>
-                <button type="button" class="seg-btn" data-val="20">20秒</button>
-              </div>
-            </div>
-
-            <div class="control-group control-group-full">
-              <span class="ctrl-title">书写方式（均支持整组听写完成后统一对照批改）</span>
-              <div class="segmented segmented-write" id="writeMode">
-                <button type="button" class="seg-btn active" data-value="paper">📄 纸笔听写（听写本上写，听完统一批改）</button>
-                <button type="button" class="seg-btn" data-value="canvas">✍️ 屏幕田字格手写（平板/手机手写，听完统一批改）</button>
-              </div>
-            </div>
+    <section class="view" id="view-practice">
+      <div id="practiceEmpty" class="empty-card hidden">
+        <svg class="ico ico-headphones" aria-hidden="true"><use href="#i-headphones"/></svg><h2>先选一课吧</h2><button class="primary-cta" id="btnGoSelectFromEmpty">去选课</button>
+      </div>
+      <div id="practiceStage" class="practice-stage hidden">
+        <div class="stage-header">
+          <button id="btnExitPractice" class="link-btn"><svg class="ico ico-left" aria-hidden="true"><use href="#i-left"/></svg>选课</button>
+          <h1 class="stage-title" id="stageTitle"></h1>
+          <button id="btnOpenSettings" class="link-btn" data-open="settings" aria-haspopup="dialog"><svg class="ico ico-settings" aria-hidden="true"><use href="#i-settings"/></svg>设置</button>
+        </div>
+        <div class="dictation-card">
+          <div class="stage-progress-wrap">
+            <span id="stageProgressText"></span>
+            <div class="progress-track"><div class="progress-fill" id="stageProgressFill"></div></div>
           </div>
-
-          <div class="launch-bar">
-            <div class="launch-left">
-              <span class="selection-summary" id="selectionSummary">请勾选下方课文，或直接点击任意一课的“直接听这课”</span>
-              <div class="quick-actions">
-                <button type="button" class="ghost-btn" id="btnSelectAllLessons">全选23课</button>
-                <button type="button" class="ghost-btn" id="btnClearSelection">清空勾选</button>
-                <button type="button" class="ghost-btn" id="btnRandom20">🎲 全册随机抽20词</button>
-                <button type="button" class="ghost-btn danger-ghost" id="btnStartMistakesQuick">🔥 专听错词本</button>
-              </div>
-            </div>
-            <button type="button" class="primary-cta" id="btnStartSelected" disabled>
-              <span class="cta-icon">▶</span>
-              <span id="btnStartSelectedText">开始听写</span>
+          <div class="word-meta-row">
+            <span id="curLessonChip"></span><span id="curSourceChip"></span><span id="curCharCountChip"></span>
+          </div>
+          <div class="audio-hero">
+            <button class="speaker-btn" id="btnReplayWord" aria-label="重读当前词">
+              <span class="speaker-disc"><svg class="ico ico-audio" aria-hidden="true"><use href="#i-audio"/></svg><span class="speaker-wave" id="speakerWave"><i></i><i></i><i></i><i></i><i></i></span></span>
+              <span class="speaker-label" id="speakerLabel">再听一遍</span>
             </button>
-          </div>
-        </div>
-
-        <!-- 按单元展示 23 课/园地 -->
-        <div id="unitLessonsContainer" class="units-container"></div>
-      </section>
-
-      <!-- ================= 视图 2：听写教室 ================= -->
-      <section class="view" id="view-practice">
-        <!-- 空态提示 -->
-        <div id="practiceEmpty" class="empty-card">
-          <div class="empty-icon">🎧</div>
-          <h2>还没有开始听写</h2>
-          <p>请先到「选课听写」挑一课、几课或整个单元，整组听写完成后再统一对照批改，错词自动收入错词本。</p>
-          <button type="button" class="primary-cta" id="btnGoSelectFromEmpty">去选课开始听写</button>
-        </div>
-
-        <!-- 正在听写主舞台 -->
-        <div id="practiceStage" class="practice-stage hidden">
-          <!-- 顶部进度与工具栏 -->
-          <div class="stage-header">
-            <button type="button" class="ghost-btn" id="btnExitPractice">← 返回选课</button>
-            <div class="stage-meta">
-              <div class="stage-title" id="stageTitle">第1课《大青树下的小学》</div>
-              <div class="stage-progress-wrap">
-                <div class="progress-track">
-                  <div class="progress-fill" id="stageProgressFill" style="width: 0%"></div>
-                </div>
-                <span class="progress-text" id="stageProgressText">第 1 / 15 词</span>
-              </div>
-            </div>
-            <div class="stage-tools">
-              <button type="button" class="tool-pill" id="btnToggleWriteMode" title="切换纸笔或屏幕田字格手写板">✍️ 屏幕田字格手写</button>
-              <button type="button" class="tool-pill" id="btnOpenSettings" title="调整朗读遍数、语速与提示音">⚙️ 语音设置</button>
-            </div>
-          </div>
-
-          <!-- 常驻可见：自动连播快捷控制条 -->
-          <div class="auto-control-bar" id="autoControlBar">
-            <div class="auto-control-label">
-              <span>⏱ 自动连播</span>
-              <span class="auto-control-sub" id="autoControlSub">当前：手动切下一词</span>
-            </div>
-            <div class="mini-seg auto-delay-seg" id="setAutoDelay">
-              <button type="button" data-val="0" class="active">手动切下一词</button>
-              <button type="button" data-val="6">6秒</button>
-              <button type="button" data-val="8">8秒</button>
-              <button type="button" data-val="10">10秒</button>
-              <button type="button" data-val="15">15秒</button>
-              <button type="button" data-val="20">20秒</button>
-            </div>
-          </div>
-
-          <!-- 语音设置折叠条 -->
-          <div id="voiceSettingsDrawer" class="settings-drawer hidden">
-            <div class="setting-item">
-              <label>每词朗读</label>
-              <div class="mini-seg" id="setRepeatCount">
-                <button type="button" data-val="1">1 遍</button>
-                <button type="button" data-val="2" class="active">2 遍</button>
-                <button type="button" data-val="3">3 遍</button>
-              </div>
-            </div>
-            <div class="setting-item">
-              <label>朗读语速</label>
-              <div class="mini-seg" id="setSpeechRate">
-                <button type="button" data-val="0.82">偏慢</button>
-                <button type="button" data-val="0.96" class="active">标准</button>
-                <button type="button" data-val="1.12">稍快</button>
-              </div>
-            </div>
-            <div class="setting-item">
-              <label>辅助显示</label>
-              <label class="switch-label">
-                <input type="checkbox" id="chkShowCharCount" checked />
-                <span>提示字数</span>
-              </label>
-              <label class="switch-label">
-                <input type="checkbox" id="chkEnableChime" checked />
-                <span>换词叮咚声</span>
-              </label>
-            </div>
-          </div>
-
-          <!-- 中央核心听写卡片 -->
-          <div class="dictation-card">
-            <div class="word-meta-row">
-              <span class="lesson-chip" id="curLessonChip">第1课《大青树下的小学》</span>
-              <span class="source-chip textbook" id="curSourceChip">课本原有</span>
-              <span class="charcount-chip" id="curCharCountChip">2 个字</span>
-              <span class="mode-chip" id="curWriteModeChip">📄 纸笔听写</span>
-            </div>
-
-            <!-- 播音控制核心 -->
-            <div class="audio-hero">
-              <button type="button" class="speaker-btn" id="btnReplayWord" aria-label="朗读当前词语">
-                <span class="speaker-wave" id="speakerWave">
-                  <i></i><i></i><i></i><i></i>
-                </span>
-                <span class="speaker-icon">🔊</span>
-                <span class="speaker-label" id="speakerLabel">点击重读</span>
-              </button>
-              <div class="audio-status" id="audioStatus">准备播报…</div>
+            <div class="status-wrap">
+              <div class="audio-status" id="audioStatus" role="status"></div>
               <div class="auto-timer-bar hidden" id="autoTimerWrap">
-                <div class="auto-timer-text">
-                  <span id="autoTimerText">6 秒后自动播下一个词</span>
-                  <button type="button" class="tiny-link" id="btnPauseAuto">暂停计时</button>
-                </div>
-                <div class="auto-timer-track">
-                  <div class="auto-timer-fill" id="autoTimerFill"></div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 拼音提示与偷看答案行 -->
-            <div class="pinyin-hint-area">
-              <div class="pinyin-revealed hidden" id="curPinyinDisplay">shān pō</div>
-              <div class="helper-pills-row">
-                <button type="button" class="hint-pill" id="btnTogglePinyin">💡 看拼音提示</button>
-                <button type="button" class="hint-pill peek-pill" id="btnPeekAnswer">👁 偷看答案</button>
-              </div>
-            </div>
-
-            <!-- 标准答案展示区（仅在主动点击“偷看答案”时显示楷体田字格，纸笔模式默认彻底隐藏） -->
-            <div class="answer-board hidden" id="answerBoard">
-              <div class="answer-board-label">标准字形</div>
-              <div class="tianzige-row" id="standardTianzigeRow"></div>
-              <div class="word-note-tip hidden" id="curWordNote"></div>
-            </div>
-
-            <!-- 屏幕田字格手写板区（手写模式展开） -->
-            <div class="handwrite-panel hidden" id="handwritePanel">
-              <div class="handwrite-header">
-                <span>✍️ 屏幕田字格手写（支持手指 / 手写笔 / 鼠标，听完统一批改）</span>
-                <div class="handwrite-tools">
-                  <button type="button" class="tiny-btn" id="btnUndoStroke">↩ 撤销一笔</button>
-                  <button type="button" class="tiny-btn" id="btnClearAllCanvas">🧹 全部重写</button>
-                </div>
-              </div>
-              <div class="canvas-grid" id="canvasGrid"></div>
-            </div>
-
-            <!-- 底部交互按钮组 -->
-            <div class="stage-actions" id="stageActions">
-              <!-- 由 app.js 动态渲染 -->
-            </div>
-
-            <div class="shortcut-hint" id="shortcutHint">
-              快捷键：空格键 重读当前词 · 回车键 下一个词 · P 键看拼音 · A 键偷看答案
-            </div>
-          </div>
-        </div>
-
-        <!-- 整组听完后的统一批改与总结面板 -->
-        <div id="practiceSummary" class="summary-stage hidden">
-          <div class="summary-hero" id="summaryHero">
-            <div class="summary-stars" id="summaryStars">⭐⭐⭐</div>
-            <h2 id="summaryHeadline">听写完成！对照批改一下吧</h2>
-            <p id="summarySubtext">点击写错的词语标红，系统会自动收进错词本</p>
-            <div class="summary-metrics">
-              <div class="s-metric">
-                <strong id="sumTotal">15</strong><span>总词数</span>
-              </div>
-              <div class="s-metric good">
-                <strong id="sumRight">15</strong><span>写对</span>
-              </div>
-              <div class="s-metric bad">
-                <strong id="sumWrong">0</strong><span>写错</span>
-              </div>
-              <div class="s-metric rate">
-                <strong id="sumRate">100%</strong><span>正确率</span>
+                <div class="auto-timer-text"><span id="autoTimerText"></span><button class="tiny-link" id="btnPauseAuto">暂停计时</button></div>
+                <div class="auto-timer-track"><div class="auto-timer-fill" id="autoTimerFill"></div></div>
               </div>
             </div>
           </div>
-
-          <div class="summary-actions-bar">
-            <button type="button" class="primary-cta hidden" id="btnPracticeWrongOnly">🔥 只重听刚才写错的词</button>
-            <button type="button" class="secondary-cta" id="btnRetrySameSet">🔁 再听写一遍本组</button>
-            <button type="button" class="ghost-btn" id="btnFinishBackHome">📚 返回选课</button>
+          <div class="helper-pills-row">
+            <button id="btnTogglePinyin">看拼音</button>
+            <button id="btnPeekAnswer">看答案</button>
           </div>
-
-          <div class="review-tip" id="reviewTip">
-            👇 请对照孩子的听写本，<strong>点一下写错的词即可标红并自动收入错词本</strong>，再点一次可改回写对：
+          <div class="pinyin-revealed hidden" id="curPinyinDisplay"></div>
+          <div class="answer-board hidden" id="answerBoard">
+            <div class="tianzige-row" id="standardTianzigeRow"></div><div class="word-note-tip hidden" id="curWordNote"></div>
           </div>
-
-          <div id="reviewGrid" class="review-grid"></div>
-        </div>
-      </section>
-
-      <!-- ================= 视图 3：词语总表（含核对与编辑） ================= -->
-      <section class="view" id="view-vocab">
-        <div class="vocab-toolbar no-print">
-          <div class="vocab-search-wrap">
-            <span class="search-ico">🔍</span>
-            <input type="text" id="vocabSearchInput" placeholder="搜索汉字、拼音或课文名（如：翠鸟、古诗、chao）…" />
+          <div class="handwrite-panel hidden" id="handwritePanel">
+            <div class="canvas-grid" id="canvasGrid"></div>
+            <div class="handwrite-tools">
+              <button id="btnUndoStroke"><svg class="ico ico-undo" aria-hidden="true"><use href="#i-undo"/></svg>撤销一笔</button>
+              <button id="btnClearAllCanvas">全部重写</button>
+            </div>
           </div>
-          <div class="segmented" id="vocabSourceFilter">
-            <button type="button" class="seg-btn active" data-value="all">全部</button>
-            <button type="button" class="seg-btn" data-value="textbook">课本原有</button>
-            <button type="button" class="seg-btn" data-value="teacher">老师补充</button>
-            <button type="button" class="seg-btn" data-value="noted">有核对备注</button>
-          </div>
-          <div class="vocab-right-btns">
-            <button type="button" class="ghost-btn" id="btnToggleEditMode">✏️ 编辑/微调词库</button>
-            <button type="button" class="ghost-btn" id="btnPrintVocab">🖨️ 打印词表</button>
-            <button type="button" class="ghost-btn" id="btnExportVocab">📤 导出</button>
-            <button type="button" class="ghost-btn danger-ghost hidden" id="btnResetVocab">↺ 恢复默认</button>
+          <div class="stage-actions" id="stageActions"></div>
+          <div class="practice-options" id="autoControlBar">
+            <button id="btnToggleWriteMode" title="切换书写方式"></button>
+            <button data-open="interval" id="practiceInterval"><svg class="ico ico-clock" aria-hidden="true"><use href="#i-clock"/></svg><span id="autoControlSub"></span><svg class="ico ico-down" aria-hidden="true"><use href="#i-down"/></svg></button>
           </div>
         </div>
-
-        <div class="edit-banner hidden no-print" id="editModeBanner">
-          <span>✏️ <strong>词库编辑模式已开启</strong>：点击任意词语可修改字词/拼音或删除，点击每课右侧“+ 加词”可新增老师后续补充的新词。修改自动保存在本设备。</span>
-          <button type="button" class="tiny-btn" id="btnCloseEditMode">完成编辑</button>
-        </div>
-
-        <!-- 快捷课次跳转条 -->
-        <div class="lesson-jump-bar no-print" id="lessonJumpBar"></div>
-
-        <!-- 打印标题（仅打印时显示） -->
-        <div class="print-only print-header">
-          <h1>小学语文三年级上册 · 词语总表（课本原有 + 老师补充）</h1>
-          <p>统编版（2025秋新版）· 标注【补充】为老师手写添加词语</p>
-        </div>
-
-        <!-- 全部 23 课词表列表 -->
-        <div id="vocabListContainer" class="vocab-list"></div>
-      </section>
-
-      <!-- ================= 视图 4：错词本 & 历史记录 ================= -->
-      <section class="view" id="view-mistakes">
-        <div class="mistakes-header">
-          <div>
-            <h2>📝 错词本</h2>
-            <p>听写批改时标错的词语都会自动汇总在这里，反复攻克直到全部记住！</p>
-          </div>
-          <div class="mistakes-actions">
-            <button type="button" class="primary-cta" id="btnDictateAllMistakes" disabled>🔥 听写全部错词</button>
-            <button type="button" class="ghost-btn danger-ghost" id="btnClearAllMistakes" disabled>清空错词本</button>
+        <div class="shortcut-hint" id="shortcutHint"><kbd>空格</kbd> 重听　<kbd>←</kbd> <kbd>→</kbd> 切词　<kbd>P</kbd> 拼音　<kbd>A</kbd> 答案</div>
+      </div>
+      <div id="practiceSummary" class="summary-stage hidden">
+        <div class="summary-hero" id="summaryHero">
+          <div><h1 id="summaryHeadline">对照批改</h1><p id="reviewTip"></p></div>
+          <div class="summary-metrics">
+            <span>共 <b id="sumTotal"></b> 词</span><span>写对 <b id="sumRight"></b></span><span>写错 <b id="sumWrong"></b></span><span>正确率 <b id="sumRate"></b></span>
           </div>
         </div>
-
-        <div id="mistakesContainer" class="mistakes-grid"></div>
-
-        <div class="history-section">
-          <div class="history-header">
-            <h3>📅 最近听写记录</h3>
-            <button type="button" class="tiny-link" id="btnClearHistory">清除记录</button>
-          </div>
-          <div id="historyContainer" class="history-list"></div>
+        <div id="reviewGrid" class="review-grid"></div>
+        <div class="summary-actions-bar">
+          <button class="ghost-btn" id="btnFinishBackHome">返回选课</button>
+          <button class="secondary-cta" id="btnRetrySameSet">再听一遍</button>
+          <button class="primary-cta hidden" id="btnPracticeWrongOnly">重听错词</button>
         </div>
-      </section>
-    </main>
-  </div>
+      </div>
+    </section>
 
+    <section class="view" id="view-vocab">
+      <div class="page-heading no-print">
+        <div><h1>词语表</h1><p class="word-stats">共 <b id="statTotalWords"></b> 词　课本 <span id="statTextbookWords"></span>　补充 <span id="statTeacherWords"></span></p></div>
+        <div class="vocab-right-btns">
+          <button class="ghost-btn" id="btnPrintVocab"><svg class="ico ico-print" aria-hidden="true"><use href="#i-print"/></svg>打印</button>
+          <button class="ghost-btn" id="btnExportVocab"><svg class="ico ico-export" aria-hidden="true"><use href="#i-export"/></svg>导出</button>
+          <button class="secondary-cta" id="btnToggleEditMode"></button>
+        </div>
+      </div>
+      <div class="vocab-toolbar no-print">
+        <label class="vocab-search-wrap"><svg class="ico ico-search" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="vocabSearchInput" aria-label="搜索词语" placeholder="搜索汉字、拼音或课名" /></label>
+        <label class="picker jump-picker"><svg class="ico ico-list" aria-hidden="true"><use href="#i-list"/></svg>跳到课文<svg class="ico ico-down" aria-hidden="true"><use href="#i-down"/></svg><select id="lessonJumpBar" aria-label="跳到课文"></select></label>
+        <div class="segmented" id="vocabSourceFilter"><button class="seg-btn active" type="button" data-value="all" aria-pressed="true">全部</button><button class="seg-btn" type="button" data-value="textbook" aria-pressed="false">课本原有</button><button class="seg-btn" type="button" data-value="teacher" aria-pressed="false">老师补充</button><button class="seg-btn" type="button" data-value="noted" aria-pressed="false">有备注</button></div>
+      </div>
+      <div class="edit-banner hidden no-print" id="editModeBanner">
+        <span>点词语可修改或删除，改动保存在本设备。</span>
+        <button class="tiny-btn danger-ghost" id="btnResetVocab">恢复默认</button>
+        <button class="tiny-btn" id="btnCloseEditMode">完成编辑</button>
+      </div>
+      <div class="print-only print-header"><h1>三年级上册 · 语文词语表</h1><p>统编版（2025 秋）　标注「补充」的是老师添加的词语</p></div>
+      <div id="vocabListContainer" class="vocab-list"></div>
+    </section>
+    <section class="view" id="view-mistakes">
+      <div class="page-heading mistakes-header">
+        <div><h1>错词本</h1><p id="statMistakeCard">待复习 <b id="statMistakeWords">0</b> 个词</p></div>
+        <div class="mistakes-actions">
+          <button class="ghost-btn danger-ghost" id="btnClearAllMistakes" disabled>清空</button>
+          <button class="primary-cta" id="btnDictateAllMistakes" disabled><svg class="ico ico-play" aria-hidden="true"><use href="#i-play"/></svg>听写错词</button>
+        </div>
+      </div>
+      <div id="mistakesContainer" class="mistakes-grid"></div>
+      <div class="history-section">
+        <div class="history-header"><h2>听写记录</h2><button class="tiny-link" id="btnClearHistory">清除记录</button></div>
+        <div id="historyContainer" class="history-list"></div>
+      </div>
+    </section>
+  </main>
+  <dialog id="prefs" aria-labelledby="prefsTitle">
+    <div class="prefs-inner">
+      <header><h2 id="prefsTitle">听写设置</h2><button id="closePrefs" aria-label="关闭设置"><svg class="ico ico-x" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+      <div class="setting-item" data-section="writing" id="writingGroup"><h3>书写方式</h3><div class="segmented" id="writeMode"><button class="seg-btn active" type="button" data-value="paper" aria-pressed="true">纸笔听写</button><button class="seg-btn" type="button" data-value="canvas" aria-pressed="false">屏幕手写</button></div></div>
+      <div class="setting-item" data-section="interval" id="intervalGroup"><h3>读完一个词后</h3>
+        <div class="segmented" id="homeAutoDelay"><button class="seg-btn active" type="button" data-val="0" aria-pressed="true">手动</button><button class="seg-btn" type="button" data-val="6" aria-pressed="false">6 秒</button><button class="seg-btn" type="button" data-val="8" aria-pressed="false">8 秒</button><button class="seg-btn" type="button" data-val="10" aria-pressed="false">10 秒</button><button class="seg-btn" type="button" data-val="15" aria-pressed="false">15 秒</button><button class="seg-btn" type="button" data-val="20" aria-pressed="false">20 秒</button></div><div class="segmented" id="setAutoDelay"><button class="seg-btn active" type="button" data-val="0" aria-pressed="true">手动</button><button class="seg-btn" type="button" data-val="6" aria-pressed="false">6 秒</button><button class="seg-btn" type="button" data-val="8" aria-pressed="false">8 秒</button><button class="seg-btn" type="button" data-val="10" aria-pressed="false">10 秒</button><button class="seg-btn" type="button" data-val="15" aria-pressed="false">15 秒</button><button class="seg-btn" type="button" data-val="20" aria-pressed="false">20 秒</button></div>
+        <p>选秒数后自动读下一个词，也可以手动切换。</p>
+      </div>
+      <div id="filtersGroup">
+        <div class="setting-item"><h3>听写范围</h3><div class="segmented" id="sourceFilter"><button class="seg-btn active" type="button" data-value="all" aria-pressed="true">全部</button><button class="seg-btn" type="button" data-value="textbook" aria-pressed="false">课本原有</button><button class="seg-btn" type="button" data-value="teacher" aria-pressed="false">老师补充</button></div></div>
+        <div class="setting-item"><h3>出题顺序</h3><div class="segmented" id="orderMode"><button class="seg-btn active" type="button" data-value="sequential" aria-pressed="true">按课文顺序</button><button class="seg-btn" type="button" data-value="random" aria-pressed="false">随机顺序</button></div></div>
+      </div>
+      <div id="voiceSettingsDrawer">
+        <div class="setting-item"><h3>每词读几遍</h3><div class="segmented" id="setRepeatCount"><button class="seg-btn active" type="button" data-val="1" aria-pressed="true">1 遍</button><button class="seg-btn" type="button" data-val="2" aria-pressed="false">2 遍</button><button class="seg-btn" type="button" data-val="3" aria-pressed="false">3 遍</button></div></div>
+        <div class="setting-item"><h3>朗读语速</h3><div class="segmented" id="setSpeechRate"><button class="seg-btn active" type="button" data-val="0.82" aria-pressed="true">慢一点</button><button class="seg-btn" type="button" data-val="0.96" aria-pressed="false">标准</button><button class="seg-btn" type="button" data-val="1.12" aria-pressed="false">快一点</button></div></div>
+        <div class="switches">
+          <label><input type="checkbox" id="chkShowCharCount" checked />提示字数</label>
+          <label><input type="checkbox" id="chkEnableChime" checked />换词提示音</label>
+        </div>
+      </div>
+      <button id="donePrefs" class="primary-cta">完成</button>
+    </div>
+  </dialog>
   <!-- 编辑/新增词语弹窗 -->
   <div class="modal-backdrop hidden" id="wordModal">
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="wordModalTitle">
@@ -417,9 +296,9 @@
   </div>
 
   <!-- Toast 轻提示 -->
-  <div class="toast hidden" id="toast"></div>
+  <div class="toast hidden" role="status" id="toast"></div>
 
   <script src="data.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>
