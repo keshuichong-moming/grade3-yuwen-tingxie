@@ -69,7 +69,7 @@
     session: null,
     // session = {
     //   id, title, lessonIds, writeMode,
-    //   items: [{ ...word, lessonId, lessonLabel, lessonTitle, status: 'pending'|'right'|'wrong', revealed: false, pinyinShown: false, snapshots: [], strokesData: [] }],
+    //   items: [{ ...word, lessonId, lessonLabel, lessonTitle, status: 'pending'|'right'|'wrong', pinyinShown: false, snapshots: [], strokesData: [] }],
     //   index: 0,
     //   finished: false,
     //   savedToHistory: false,
@@ -955,7 +955,6 @@
         lessonLabel: w.lessonLabel,
         lessonTitle: w.lessonTitle,
         status: "pending", // pending | right | wrong
-        revealed: false,
         pinyinShown: false,
         snapshots: [],
         strokesData: [],
@@ -966,7 +965,8 @@
       historyId: null,
     };
 
-    // 清除旧画布绑定标记，确保重听同一组词时画布彻底清空
+    // 新一轮不保留上一轮的批改内容和画布绑定。
+    $("reviewGrid").replaceChildren();
     const grid = $("canvasGrid");
     if (grid) grid.dataset.boundKey = "";
 
@@ -1022,7 +1022,8 @@
     srcChip.className = `source-chip ${item.source}`;
 
     const charChip = $("curCharCountChip");
-    charChip.textContent = `${Array.from(item.word).length} 个字`;
+    const charCount = Array.from(item.word).length;
+    charChip.textContent = `${charCount} 个字`;
     charChip.classList.toggle("hidden", !state.settings.showCharCount);
 
 
@@ -1034,53 +1035,20 @@
       updateIdleAudioStatus();
     }
 
-    // 拼音提示与偷看答案按钮
+    // 听写中只提示拼音。整组完成后在批改页显示汉字。
     const pyEl = $("curPinyinDisplay");
     const pyBtn = $("btnTogglePinyin");
-    const peekBtn = $("btnPeekAnswer");
-    const showPy = item.revealed || item.pinyinShown;
-    pyEl.textContent = item.pinyin || "（暂无拼音）";
-    pyEl.classList.toggle("hidden", !showPy);
-    pyBtn.classList.toggle("hidden", item.revealed);
+    const pinyin = /\p{Script=Han}/u.test(item.pinyin) ? "" : item.pinyin;
+    pyEl.textContent = item.pinyinShown ? (pinyin || "（暂无拼音）") : "";
+    pyEl.classList.toggle("hidden", !item.pinyinShown);
     pyBtn.textContent = item.pinyinShown ? "隐藏拼音" : "看拼音";
-
-    peekBtn.innerHTML = icon("eye") + (item.revealed ? "隐藏答案" : "看答案");
-    pyBtn.setAttribute("aria-pressed", String(showPy));
-    peekBtn.setAttribute("aria-pressed", String(item.revealed));
-    peekBtn.classList.toggle("active", item.revealed);
-
-    // 标准答案楷体田字格（仅在主动点击“偷看答案”时展示；纸笔模式默认绝不出现空白问号红框）
-    const row = $("standardTianzigeRow");
-    row.innerHTML = "";
-    const chars = Array.from(item.word);
-    $("answerBoard").classList.toggle("hidden", !item.revealed);
-
-    if (item.revealed) {
-      chars.forEach((ch) => {
-        const box = document.createElement("div");
-        const compactCls = s.writeMode === "canvas" ? " compact" : "";
-        box.className = `tzg-box${compactCls}`;
-        const span = document.createElement("span");
-        span.className = "tzg-char";
-        span.textContent = ch;
-        box.appendChild(span);
-        row.appendChild(box);
-      });
-    }
-
-    const noteEl = $("curWordNote");
-    if (item.revealed && item.note) {
-      noteEl.textContent = `备注：${item.note}`;
-      noteEl.classList.remove("hidden");
-    } else {
-      noteEl.classList.add("hidden");
-    }
+    pyBtn.setAttribute("aria-pressed", String(item.pinyinShown));
 
     // 屏幕田字格手写板区
     const hwPanel = $("handwritePanel");
     if (s.writeMode === "canvas") {
       hwPanel.classList.remove("hidden");
-      initHandwriteCanvases(chars.length, item);
+      initHandwriteCanvases(charCount, item);
     } else {
       hwPanel.classList.add("hidden");
     }
@@ -1218,7 +1186,7 @@
 
   function initHandwriteCanvases(charCount, item) {
     const grid = $("canvasGrid");
-    const key = `${state.session.id}::${state.session.index}::${item.word}`;
+    const key = `${state.session.id}::${state.session.index}`;
     if (grid.dataset.boundKey === key && canvasCells.length === charCount) {
       return;
     }
@@ -1328,7 +1296,7 @@
     const item = state.session.items[state.session.index];
     if (!item || !canvasCells.length) return;
     const grid = $("canvasGrid");
-    const expectedKey = `${state.session.id}::${state.session.index}::${item.word}`;
+    const expectedKey = `${state.session.id}::${state.session.index}`;
     if (grid && grid.dataset.boundKey !== expectedKey) return;
 
     const hasAnyStroke = canvasCells.some((c) => c.strokes.length > 0);
@@ -1887,12 +1855,6 @@
       item.pinyinShown = !item.pinyinShown;
       renderPracticeView();
     });
-    $("btnPeekAnswer").addEventListener("click", () => {
-      if (!state.session || state.session.finished) return;
-      const item = state.session.items[state.session.index];
-      item.revealed = !item.revealed;
-      renderPracticeView();
-    });
     $("btnToggleWriteMode").addEventListener("click", () => {
       if (!state.session || state.session.finished) return;
       setWriting(state.session.writeMode === "canvas" ? "paper" : "canvas");
@@ -2111,10 +2073,6 @@
       } else if (ev.key === "p" || ev.key === "P") {
         const item = state.session.items[state.session.index];
         item.pinyinShown = !item.pinyinShown;
-        renderPracticeView();
-      } else if (ev.key === "a" || ev.key === "A") {
-        const item = state.session.items[state.session.index];
-        item.revealed = !item.revealed;
         renderPracticeView();
       }
     });
