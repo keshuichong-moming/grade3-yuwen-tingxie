@@ -12,6 +12,166 @@
   const SILENT_WAV_DATA_URI =
     "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
 
+  // 艾宾浩斯复习阶梯（按本地自然日计算）：
+  // 0=刚错待补(当天), 1=1天后, 2=2天后, 3=4天后, 4=7天后, 5=15天后, 6=已牢记
+  const EBBINGHAUS_INTERVALS = [0, 1, 2, 4, 7, 15];
+  const MASTERED_STAGE = 6;
+
+  // ================= 日期与无损数据迁移工具 =================
+
+  function toDateKey(input) {
+    if (typeof input === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input)) return input;
+    const d = input instanceof Date ? input : new Date(Number(input) || Date.now());
+    if (Number.isNaN(d.getTime())) {
+      const fallback = new Date();
+      return `${fallback.getFullYear()}-${String(fallback.getMonth() + 1).padStart(2, "0")}-${String(fallback.getDate()).padStart(2, "0")}`;
+    }
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function todayKey() {
+    return toDateKey(new Date());
+  }
+
+  function parseDateKey(key) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ""));
+    if (!m) {
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+
+  function addDaysToKey(dateKey, days) {
+    const d = parseDateKey(dateKey);
+    d.setDate(d.getDate() + Number(days || 0));
+    return toDateKey(d);
+  }
+
+  function diffDays(fromKey, toKey) {
+    const a = parseDateKey(fromKey);
+    const b = parseDateKey(toKey);
+    return Math.round((b.getTime() - a.getTime()) / 86400000);
+  }
+
+  function formatFriendlyDate(dateKey, today = todayKey()) {
+    const delta = diffDays(dateKey, today);
+    if (delta === 0) return "今天";
+    if (delta === 1) return "昨天";
+    if (delta === 2) return "前天";
+    const d = parseDateKey(dateKey);
+    const nowYear = parseDateKey(today).getFullYear();
+    const md = `${d.getMonth() + 1}月${d.getDate()}日`;
+    return d.getFullYear() === nowYear ? md : `${d.getFullYear()}年${md}`;
+  }
+
+  function formatDateHeading(dateKey, today = todayKey()) {
+    const d = parseDateKey(dateKey);
+    const md = `${d.getMonth() + 1}月${d.getDate()}日`;
+    const delta = diffDays(dateKey, today);
+    if (delta === 0) return `今天 · ${md}`;
+    if (delta === 1) return `昨天 · ${md}`;
+    if (delta === 2) return `前天 · ${md}`;
+    const nowYear = parseDateKey(today).getFullYear();
+    return d.getFullYear() === nowYear ? md : `${d.getFullYear()}年${md}`;
+  }
+
+  function formatNextReviewLabel(entry, today = todayKey()) {
+    if (entry.status === "mastered" || entry.stage >= MASTERED_STAGE) return "已牢记";
+    if (entry.stage <= 0) return "刚错待补";
+    const d = diffDays(today, entry.nextReviewDate || today);
+    if (d < 0) return `已超期 ${-d} 天`;
+    if (d === 0) return "今日到期复查";
+    if (d === 1) return "明天复查";
+    return `${d} 天后复查`;
+  }
+
+  function isMistakeDue(entry, today = todayKey()) {
+    if (!entry || entry.status === "mastered" || entry.stage >= MASTERED_STAGE) return false;
+    if ((entry.stage || 0) <= 0) return true;
+    return (entry.nextReviewDate || today) <= today;
+  }
+
+  // 无损升级单条错词记录：保留全部老字段，仅补全日期与艾宾浩斯进度
+  function normalizeMistakeEntry(raw) {
+    if (!raw || typeof raw !== "object" || !raw.word) return null;
+    const now = Date.now();
+    const lastWrong = Number(raw.lastWrong) || now;
+    const firstWrong = Number(raw.firstWrong) || lastWrong;
+    const lastWrongDate = raw.lastWrongDate && /^\d{4}-\d{2}-\d{2}$/.test(raw.lastWrongDate)
+      ? raw.lastWrongDate
+      : toDateKey(lastWrong);
+    const firstWrongDate = raw.firstWrongDate && /^\d{4}-\d{2}-\d{2}$/.test(raw.firstWrongDate)
+      ? raw.firstWrongDate
+      : toDateKey(firstWrong);
+
+    const dateSet = new Set();
+    if (Array.isArray(raw.wrongDates)) {
+      raw.wrongDates.forEach((d) => {
+        if (typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)) dateSet.add(d);
+      });
+    }
+    dateSet.add(lastWrongDate);
+    dateSet.add(firstWrongDate);
+    const wrongDates = Array.from(dateSet).sort().reverse();
+
+    const rawStage = Number.isInteger(raw.stage) ? raw.stage : 0;
+    const status = raw.status === "mastered" || rawStage >= MASTERED_STAGE ? "mastered" : "active";
+    const stage = status === "mastered" ? MASTERED_STAGE : Math.max(0, Math.min(MASTERED_STAGE - 1, rawStage));
+
+    let nextReviewDate = raw.nextReviewDate && /^\d{4}-\d{2}-\d{2}$/.test(raw.nextReviewDate)
+      ? raw.nextReviewDate
+      : "";
+    if (!nextReviewDate) {
+      if (status === "mastered") {
+        nextReviewDate = "";
+      } else if (stage === 0) {
+        nextReviewDate = lastWrongDate;
+      } else {
+        const baseDate = raw.lastRightDate && /^\d{4}-\d{2}-\d{2}$/.test(raw.lastRightDate)
+          ? raw.lastRightDate
+          : lastWrongDate;
+        nextReviewDate = addDaysToKey(baseDate, EBBINGHAUS_INTERVALS[stage] || 1);
+      }
+    }
+
+    return Object.assign({}, raw, {
+      word: String(raw.word),
+      pinyin: raw.pinyin || "",
+      source: raw.source || "textbook",
+      audio: raw.audio || "",
+      lessonId: raw.lessonId || "",
+      lessonLabel: raw.lessonLabel || "",
+      lessonTitle: raw.lessonTitle || "",
+      note: raw.note || "",
+      count: Math.max(1, Number(raw.count) || 1),
+      lastWrong,
+      firstWrong,
+      firstWrongDate,
+      lastWrongDate,
+      wrongDates,
+      lastSessionId: raw.lastSessionId || null,
+      stage,
+      status,
+      nextReviewDate,
+      streak: Math.max(0, Number(raw.streak) || 0),
+      rightCount: Math.max(0, Number(raw.rightCount) || 0),
+      lastRightAt: raw.lastRightAt || null,
+      lastRightDate: raw.lastRightDate || null,
+      masteredAt: raw.masteredAt || (status === "mastered" ? lastWrong : null),
+    });
+  }
+
+  function normalizeMistakesMap(rawMap) {
+    if (!rawMap || typeof rawMap !== "object" || Array.isArray(rawMap)) return {};
+    const out = {};
+    for (const [key, val] of Object.entries(rawMap)) {
+      const norm = normalizeMistakeEntry(val);
+      if (norm) out[key] = norm;
+    }
+    return out;
+  }
+
   // ================= 数据与状态 =================
 
   function clone(obj) {
@@ -41,7 +201,7 @@
 
   const state = {
     vocab: loadVocab(),
-    mistakes: loadJson(STORAGE_KEYS.MISTAKES, {}),
+    mistakes: normalizeMistakesMap(loadJson(STORAGE_KEYS.MISTAKES, {})),
     history: loadJson(STORAGE_KEYS.HISTORY, []),
     settings: Object.assign(
       {
@@ -65,15 +225,23 @@
     vocabSourceFilter: "all",
     editMode: false,
 
+    // 批改与错词本视图状态
+    reviewFilter: "all", // all | wrong
+    mistakeTab: "due", // due | byDate | all | mastered
+    mistakePickMode: false,
+    pickedMistakeKeys: new Set(),
+
     // 当前听写会话（统一采用：整组听写 → 听完统一批改）
     session: null,
     // session = {
     //   id, title, lessonIds, writeMode,
-    //   items: [{ ...word, lessonId, lessonLabel, lessonTitle, status: 'pending'|'right'|'wrong', pinyinShown: false, snapshots: [], strokesData: [] }],
+    //   items: [{ ...word, lessonId, lessonLabel, lessonTitle, status: 'pending'|'right'|'wrong', pinyinShown: false, snapshots: [], strokesData: [], _preMistake, _gradeFeedback }],
     //   index: 0,
     //   finished: false,
     //   savedToHistory: false,
     //   historyId: null,
+    //   gradedDate: null,
+    //   gradedAt: null,
     // }
   };
 
@@ -146,12 +314,29 @@
         else tc++;
       }
     }
+    const today = todayKey();
+    let dueMistakes = 0;
+    let activeMistakes = 0;
+    let masteredMistakes = 0;
+    for (const entry of Object.values(state.mistakes)) {
+      if (entry.status === "mastered" || entry.stage >= MASTERED_STAGE) {
+        masteredMistakes++;
+      } else {
+        activeMistakes++;
+        if (isMistakeDue(entry, today)) dueMistakes++;
+      }
+    }
     return {
       lessons: state.vocab.lessons.length,
       textbook: tb,
       teacher: tc,
       total: tb + tc,
-      mistakes: Object.keys(state.mistakes).length,
+      mistakes: dueMistakes,
+      dueMistakes,
+      activeMistakes,
+      reviewingMistakes: Math.max(0, activeMistakes - dueMistakes),
+      masteredMistakes,
+      totalMistakeRecords: activeMistakes + masteredMistakes,
     };
   }
 
@@ -662,9 +847,20 @@
     document.querySelectorAll(".view").forEach((v) => {
       v.classList.toggle("active", v.id === `view-${tabName}`);
     });
+    if (tabName !== "mistakes" && state.mistakePickMode) {
+      state.mistakePickMode = false;
+      state.pickedMistakeKeys.clear();
+    }
     if (tabName === "select") renderSelectView();
     if (tabName === "vocab") renderVocabView();
-    if (tabName === "mistakes") renderMistakesView();
+    if (tabName === "mistakes") {
+      const b = getMistakeBuckets();
+      if (getCurrentMistakeTabPairs(b).length === 0) {
+        if (b.due.length > 0) state.mistakeTab = "due";
+        else if (b.active.length > 0) state.mistakeTab = "all";
+      }
+      renderMistakesView();
+    }
     if (tabName === "practice") renderPracticeView();
     window.scrollTo(0, tabName === "select" && current !== "view-select" ? catalogTop : 0);
   }
@@ -674,14 +870,23 @@
     $("statTotalWords").textContent = st.total;
     $("statTextbookWords").textContent = st.textbook;
     $("statTeacherWords").textContent = st.teacher;
-    $("statMistakeWords").textContent = st.mistakes;
+    $("statMistakeWords").textContent = st.dueMistakes;
+
+    const subEl = $("statMistakeSub");
+    if (subEl) {
+      const parts = [];
+      if (st.reviewingMistakes > 0) parts.push(`计划巩固中 ${st.reviewingMistakes} 词`);
+      if (st.masteredMistakes > 0) parts.push(`已牢记 ${st.masteredMistakes} 词`);
+      subEl.textContent = parts.length ? ` · ${parts.join(" · ")}` : "";
+    }
+
     $("navPracticeBtn").classList.toggle("hidden", !state.session);
     $("resumeLabel").textContent = state.session?.finished ? "批改" : "听写中";
     document.querySelector(".topbar").classList.toggle("has-session", !!state.session);
 
     const badge = $("mistakeBadge");
-    if (st.mistakes > 0) {
-      badge.textContent = st.mistakes;
+    if (st.dueMistakes > 0) {
+      badge.textContent = st.dueMistakes;
       badge.classList.remove("hidden");
     } else {
       badge.classList.add("hidden");
@@ -879,9 +1084,21 @@
     $("selectionDetails").textContent = total ? `课本 ${tb} 个，老师补充 ${total - tb} 个` : "请调整听写范围";
     $("btnStartSelected").disabled = !total;
     $("btnStartSelectedText").textContent = total ? "开始听写" : "暂无词语";
-    const mistakes = Object.keys(state.mistakes).length;
-    $("btnStartMistakesQuick").classList.toggle("hidden", !mistakes);
-    $("btnStartMistakesQuick").disabled = mistakes === 0;
+    const st = computeStats();
+    const quickWrongBtn = $("btnStartMistakesQuick");
+    const hasQuick = st.dueMistakes > 0 || st.activeMistakes > 0;
+    quickWrongBtn.classList.toggle("hidden", !hasQuick);
+    quickWrongBtn.disabled = !hasQuick;
+    const quickSpan = quickWrongBtn.querySelector("span");
+    if (quickSpan) {
+      if (st.dueMistakes > 0) {
+        quickSpan.textContent = `今日复习 (${st.dueMistakes})`;
+      } else if (st.activeMistakes > 0) {
+        quickSpan.textContent = `错词本 (${st.activeMistakes})`;
+      } else {
+        quickSpan.textContent = "练错词";
+      }
+    }
     const options = [];
     if (state.sourceFilter !== "all") options.push(state.sourceFilter === "teacher" ? "只听老师补充" : "只听课本词语");
     if (state.orderMode === "random") options.push("随机顺序");
@@ -939,6 +1156,7 @@
       return;
     }
     const ordered = state.orderMode === "random" ? shuffle(words) : words.slice();
+    state.reviewFilter = "all";
     state.session = {
       id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       title,
@@ -958,11 +1176,15 @@
         pinyinShown: false,
         snapshots: [],
         strokesData: [],
+        _preMistake: undefined,
+        _gradeFeedback: null,
       })),
       index: 0,
       finished: false,
       savedToHistory: false,
       historyId: null,
+      gradedDate: null,
+      gradedAt: null,
     };
 
     // 新一轮不保留上一轮的批改内容和画布绑定。
@@ -1110,11 +1332,20 @@
     } else {
       stopAudioAndTimer();
       s.finished = true;
-      window.scrollTo(0,0);
-      // 整组听写默认先全标“写对”，在统一批改单里点错词即可标红收进错词本
+      s.gradedDate = s.gradedDate || todayKey();
+      s.gradedAt = s.gradedAt || Date.now();
+      state.reviewFilter = "all";
+      window.scrollTo(0, 0);
+      // 整组听写默认先全标“写对”，并记录批改前错词本快照以支持无损切换错/对和艾宾浩斯推进
       s.items.forEach((it) => {
+        const key = getMistakeKey(it);
+        if (it._preMistake === undefined) {
+          it._preMistake = state.mistakes[key] ? clone(state.mistakes[key]) : null;
+        }
         if (it.status === "pending") it.status = "right";
+        syncItemMistakeState(it, s);
       });
+      saveMistakes();
       recordSessionHistory();
       refreshGlobalBadges();
       renderPracticeView();
@@ -1311,6 +1542,124 @@
 
   // ================= 批改与总结页 =================
 
+  // 基于“本轮批改前原始快照”幂等计算单条词的错词本 & 艾宾浩斯状态
+  // 无论家长在批改页反复点错/取消多少次，都绝不重复累加错次、不丢旧日期、不误删写对的旧错词
+  function syncItemMistakeState(item, session) {
+    const key = getMistakeKey(item);
+    const prev = item._preMistake ? normalizeMistakeEntry(clone(item._preMistake)) : null;
+    const today = (session && session.gradedDate) || todayKey();
+    const now = (session && session.gradedAt) || Date.now();
+
+    if (item.status === "wrong") {
+      const wrongDates = prev ? Array.from(new Set([today, ...(prev.wrongDates || [])])).sort().reverse() : [today];
+      state.mistakes[key] = normalizeMistakeEntry({
+        word: item.word,
+        pinyin: item.pinyin || (prev && prev.pinyin) || "",
+        source: item.source || (prev && prev.source) || "textbook",
+        audio: item.audio || (prev && prev.audio) || "",
+        lessonId: item.lessonId || (prev && prev.lessonId) || "",
+        lessonLabel: item.lessonLabel || (prev && prev.lessonLabel) || "",
+        lessonTitle: item.lessonTitle || (prev && prev.lessonTitle) || "",
+        note: item.note || (prev && prev.note) || "",
+        count: prev ? prev.count + 1 : 1,
+        firstWrong: prev ? prev.firstWrong : now,
+        firstWrongDate: prev ? prev.firstWrongDate : today,
+        lastWrong: now,
+        lastWrongDate: today,
+        wrongDates,
+        lastSessionId: session ? session.id : null,
+        stage: 0,
+        status: "active",
+        nextReviewDate: today,
+        streak: 0,
+        rightCount: prev ? prev.rightCount : 0,
+        lastRightAt: prev ? prev.lastRightAt : null,
+        lastRightDate: prev ? prev.lastRightDate : null,
+        masteredAt: null,
+      });
+      item._gradeFeedback = prev
+        ? { type: "reset", text: `再次写错 · 已退回今日待补（累计错 ${prev.count + 1} 次）` }
+        : { type: "new", text: "新入错词 · 今日待补" };
+      return;
+    }
+
+    // item.status === "right"
+    if (!prev) {
+      // 本轮前不在错词本中，且本次写对（或误点错后取消）→ 保持不在错词本
+      delete state.mistakes[key];
+      item._gradeFeedback = null;
+      return;
+    }
+
+    // 本轮前已在错词本中，且本次写对 → 绝不直接删除，按艾宾浩斯遗忘曲线稳步晋升
+    if (prev.status === "mastered" || prev.stage >= MASTERED_STAGE) {
+      state.mistakes[key] = normalizeMistakeEntry(
+        Object.assign({}, prev, {
+          rightCount: prev.rightCount + 1,
+          lastRightAt: now,
+          lastRightDate: today,
+        })
+      );
+      item._gradeFeedback = { type: "mastered", text: "✓ 抽查过关 · 保持已牢记" };
+      return;
+    }
+
+    const dueNow = isMistakeDue(prev, today);
+    if (!dueNow) {
+      // 未到下次复习日提前复习答对：记录练对次数，保持原定艾宾浩斯节奏，避免同天连刷毕业
+      state.mistakes[key] = normalizeMistakeEntry(
+        Object.assign({}, prev, {
+          rightCount: prev.rightCount + 1,
+          lastRightAt: now,
+          lastRightDate: today,
+        })
+      );
+      item._gradeFeedback = {
+        type: "keep",
+        text: `✓ 写对了 · 仍按第${prev.stage}阶 ${formatNextReviewLabel(prev, today)}`,
+      };
+      return;
+    }
+
+    const nextStage = prev.stage + 1;
+    if (nextStage >= MASTERED_STAGE) {
+      state.mistakes[key] = normalizeMistakeEntry(
+        Object.assign({}, prev, {
+          stage: MASTERED_STAGE,
+          status: "mastered",
+          nextReviewDate: "",
+          streak: prev.streak + 1,
+          rightCount: prev.rightCount + 1,
+          lastRightAt: now,
+          lastRightDate: today,
+          masteredAt: now,
+        })
+      );
+      item._gradeFeedback = { type: "mastered", text: "★ 6 轮过关 · 升级为已牢记" };
+      return;
+    }
+
+    const intervalDays = EBBINGHAUS_INTERVALS[nextStage] || 1;
+    const nextDate = addDaysToKey(today, intervalDays);
+    state.mistakes[key] = normalizeMistakeEntry(
+      Object.assign({}, prev, {
+        stage: nextStage,
+        status: "active",
+        nextReviewDate: nextDate,
+        streak: prev.streak + 1,
+        rightCount: prev.rightCount + 1,
+        lastRightAt: now,
+        lastRightDate: today,
+        masteredAt: null,
+      })
+    );
+    const whenText = intervalDays === 1 ? "明天" : `${intervalDays} 天后`;
+    item._gradeFeedback = {
+      type: "up",
+      text: `↑ 巩固第${nextStage}阶 · ${whenText}再复查`,
+    };
+  }
+
   function renderSummaryView() {
     const s = state.session;
     if (!s) return;
@@ -1320,6 +1669,7 @@
     const wrongCount = wrongItems.length;
     const rightCount = total - wrongCount;
     const rate = total ? Math.round((rightCount / total) * 100) : 100;
+    const hasExistingMistakes = s.items.some((it) => !!it._preMistake);
 
     const hasHandwritingMode =
       s.writeMode === "canvas" || s.items.some((it) => it.snapshots && it.snapshots.length > 0);
@@ -1329,7 +1679,21 @@
     $("sumWrong").textContent = wrongCount;
     $("sumRate").textContent = `${rate}%`;
 
-    $("reviewTip").textContent = "点一下写错的词，自动加入错词本。再点一次可取消。";
+    $("reviewTip").textContent = hasExistingMistakes
+      ? "点写错的词会退回今日待补；写对的旧错词不会删掉，会按艾宾浩斯计划延后复查。"
+      : "点一下写错的词，自动加入错词本。再点一次可取消。";
+
+    if (wrongCount === 0 && state.reviewFilter === "wrong") {
+      state.reviewFilter = "all";
+    }
+
+    const filterBar = $("reviewFilterBar");
+    if (filterBar) {
+      filterBar.classList.toggle("hidden", wrongCount === 0);
+      $("btnReviewFilterAll").textContent = `全部 (${total})`;
+      $("btnReviewFilterWrong").textContent = `只看错词 (${wrongCount})`;
+      markChoice("reviewFilterSeg", state.reviewFilter);
+    }
 
     const wrongBtn = $("btnPracticeWrongOnly");
     if (wrongCount > 0) {
@@ -1344,19 +1708,26 @@
     grid.classList.toggle("has-handwriting", hasHandwritingMode);
 
     s.items.forEach((item, idx) => {
+      if (state.reviewFilter === "wrong" && item.status !== "wrong") return;
       const isWrong = item.status === "wrong";
       const hasSnaps = item.snapshots && item.snapshots.length > 0;
+      const fb = item._gradeFeedback;
+      const fbHtml = fb
+        ? `<div class="review-eb-tag ${escapeHtml(fb.type)}">${escapeHtml(fb.text)}</div>`
+        : "";
+
       const card = document.createElement("div");
       card.className = `review-card${isWrong ? " wrong" : ""}`;
       card.tabIndex = 0;
-      card.setAttribute("role","checkbox");
-      card.setAttribute("aria-checked",String(isWrong));
-      card.setAttribute("aria-label", `第 ${idx+1} 词 ${item.word}，标记为错词`);
-      card.addEventListener("keydown", ev => {
-        if (ev.target === card && ["Enter","Space"].includes(ev.code)) {
+      card.setAttribute("role", "checkbox");
+      card.setAttribute("aria-checked", String(isWrong));
+      card.setAttribute("aria-label", `第 ${idx + 1} 词 ${item.word}，标记为错词`);
+      card.addEventListener("keydown", (ev) => {
+        if (ev.target === card && ["Enter", "Space"].includes(ev.code)) {
           ev.preventDefault();
           card.click();
-          grid.children[idx].focus({preventScroll:true});
+          const targetIdx = state.reviewFilter === "wrong" ? 0 : idx;
+          grid.children[targetIdx]?.focus({ preventScroll: true });
         }
       });
 
@@ -1386,6 +1757,7 @@
               }
             </div>
           </div>
+          ${fbHtml}
         `;
       } else {
         card.innerHTML = `
@@ -1400,6 +1772,7 @@
             </div>
             <button type="button" class="tiny-btn review-play-btn" title="重听读音" aria-label="重听${escapeHtml(item.word)}">${icon("audio")}</button>
           </div>
+          ${fbHtml}
         `;
       }
 
@@ -1409,13 +1782,9 @@
       });
 
       card.addEventListener("click", () => {
-        if (item.status === "wrong") {
-          item.status = "right";
-          removeMistakeIfCountOne(item);
-        } else {
-          item.status = "wrong";
-          addMistake(item);
-        }
+        item.status = item.status === "wrong" ? "right" : "wrong";
+        syncItemMistakeState(item, s);
+        saveMistakes();
         updateLatestHistoryRecord();
         refreshGlobalBadges();
         renderSummaryView();
@@ -1425,57 +1794,31 @@
     });
   }
 
-  // ================= 错词本与历史记录 =================
-
-  function addMistake(item) {
-    const key = getMistakeKey(item);
-    const existing = state.mistakes[key];
-    state.mistakes[key] = {
-      word: item.word,
-      pinyin: item.pinyin,
-      source: item.source,
-      audio: item.audio || "",
-      lessonId: item.lessonId,
-      lessonLabel: item.lessonLabel,
-      lessonTitle: item.lessonTitle,
-      note: item.note || "",
-      count: existing ? existing.count + 1 : 1,
-      lastWrong: Date.now(),
-    };
-    saveMistakes();
-    refreshGlobalBadges();
-  }
-
-  function removeMistakeIfCountOne(item) {
-    const key = getMistakeKey(item);
-    const existing = state.mistakes[key];
-    if (!existing) return;
-    if (existing.count <= 1) {
-      delete state.mistakes[key];
-    } else {
-      existing.count -= 1;
-    }
-    saveMistakes();
-    refreshGlobalBadges();
-  }
+  // ================= 错词本、艾宾浩斯与历史记录 =================
 
   function recordSessionHistory() {
     const s = state.session;
     if (!s || s.savedToHistory) return;
     s.savedToHistory = true;
-    const wrongWords = s.items.filter((i) => i.status === "wrong").map((i) => i.word);
+    const wrongItems = s.items.filter((i) => i.status === "wrong");
+    const wrongWords = wrongItems.map((i) => i.word);
+    const wrongKeys = wrongItems.map((i) => getMistakeKey(i));
     const total = s.items.length;
     const rate = total ? Math.round(((total - wrongWords.length) / total) * 100) : 100;
     const historyId = Date.now();
     s.historyId = historyId;
     state.history.unshift({
       id: historyId,
+      sessionId: s.id,
+      timestamp: historyId,
+      dateKey: s.gradedDate || todayKey(),
       time: new Date().toLocaleString("zh-CN", { hour12: false }),
       title: s.title,
       lessonIds: s.lessonIds,
       total,
       wrongCount: wrongWords.length,
       wrongWords,
+      wrongKeys,
       rate,
     });
     saveHistory();
@@ -1486,89 +1829,643 @@
     if (!s || !state.history.length) return;
     const target = state.history.find((h) => h.id === s.historyId);
     if (!target) return;
-    const wrongWords = s.items.filter((i) => i.status === "wrong").map((i) => i.word);
+    const wrongItems = s.items.filter((i) => i.status === "wrong");
+    const wrongWords = wrongItems.map((i) => i.word);
     target.wrongCount = wrongWords.length;
     target.wrongWords = wrongWords;
+    target.wrongKeys = wrongItems.map((i) => getMistakeKey(i));
     target.rate = s.items.length
       ? Math.round(((s.items.length - wrongWords.length) / s.items.length) * 100)
       : 100;
     saveHistory();
   }
 
+  function findVocabWordObject(lessonId, wordText) {
+    if (lessonId) {
+      const lesson = state.vocab.lessons.find((l) => l.id === lessonId);
+      const found = lesson?.words.find((w) => w.word === wordText);
+      if (found) {
+        return {
+          ...found,
+          lessonId: lesson.id,
+          lessonLabel: lesson.label,
+          lessonTitle: lesson.title,
+        };
+      }
+    }
+    for (const lesson of state.vocab.lessons) {
+      const found = lesson.words.find((w) => w.word === wordText);
+      if (found) {
+        return {
+          ...found,
+          lessonId: lesson.id,
+          lessonLabel: lesson.label,
+          lessonTitle: lesson.title,
+        };
+      }
+    }
+    return null;
+  }
+
+  function resolveHistoryWrongWords(h) {
+    if (!h) return [];
+    const out = [];
+    const seen = new Set();
+    if (Array.isArray(h.wrongKeys) && h.wrongKeys.length) {
+      for (const key of h.wrongKeys) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (state.mistakes[key]) {
+          out.push(state.mistakes[key]);
+          continue;
+        }
+        const [lessonId, ...wordParts] = String(key).split("::");
+        const wordText = wordParts.join("::");
+        const fromVocab = findVocabWordObject(lessonId, wordText);
+        if (fromVocab) out.push(fromVocab);
+        else if (wordText) {
+          out.push({
+            id: `hist_${key}`,
+            word: wordText,
+            pinyin: "",
+            source: "textbook",
+            audio: "",
+            note: "",
+            lessonId: lessonId || "",
+            lessonLabel: "",
+            lessonTitle: "",
+          });
+        }
+      }
+      return out;
+    }
+
+    if (Array.isArray(h.wrongWords) && h.wrongWords.length) {
+      const lessonHint = Array.isArray(h.lessonIds) && h.lessonIds.length === 1 ? h.lessonIds[0] : "";
+      for (const wordText of h.wrongWords) {
+        if (!wordText || seen.has(wordText)) continue;
+        seen.add(wordText);
+        const mHit = Object.values(state.mistakes).find(
+          (m) => m.word === wordText && (!lessonHint || m.lessonId === lessonHint)
+        ) || Object.values(state.mistakes).find((m) => m.word === wordText);
+        if (mHit) {
+          out.push(mHit);
+          continue;
+        }
+        const fromVocab = findVocabWordObject(lessonHint, wordText);
+        if (fromVocab) out.push(fromVocab);
+        else {
+          out.push({
+            id: `hist_${wordText}`,
+            word: wordText,
+            pinyin: "",
+            source: "textbook",
+            audio: "",
+            note: "",
+            lessonId: lessonHint,
+            lessonLabel: "",
+            lessonTitle: "",
+          });
+        }
+      }
+    }
+    return out;
+  }
+
+  function getMistakeBuckets(today = todayKey()) {
+    const entries = Object.entries(state.mistakes);
+    const active = [];
+    const mastered = [];
+    for (const pair of entries) {
+      const e = pair[1];
+      if (e.status === "mastered" || e.stage >= MASTERED_STAGE) mastered.push(pair);
+      else active.push(pair);
+    }
+
+    const freshDue = active
+      .filter(([, e]) => (e.stage || 0) <= 0)
+      .sort((a, b) => b[1].lastWrong - a[1].lastWrong || b[1].count - a[1].count);
+
+    const todayFreshDue = freshDue.filter(([, e]) => (e.lastWrongDate || toDateKey(e.lastWrong)) === today);
+    const olderFreshDue = freshDue.filter(([, e]) => (e.lastWrongDate || toDateKey(e.lastWrong)) !== today);
+
+    const scheduledDue = active
+      .filter(([, e]) => (e.stage || 0) > 0 && isMistakeDue(e, today))
+      .sort(
+        (a, b) =>
+          (a[1].nextReviewDate || "").localeCompare(b[1].nextReviewDate || "") ||
+          a[1].stage - b[1].stage ||
+          b[1].count - a[1].count
+      );
+
+    const due = [...todayFreshDue, ...olderFreshDue, ...scheduledDue];
+
+    const allSorted = active.slice().sort((a, b) => {
+      const aFresh = (a[1].stage || 0) === 0 ? 0 : 1;
+      const bFresh = (b[1].stage || 0) === 0 ? 0 : 1;
+      if (aFresh !== bFresh) return aFresh - bFresh;
+      if (aFresh === 0) return b[1].lastWrong - a[1].lastWrong;
+      const aDue = isMistakeDue(a[1], today) ? 0 : 1;
+      const bDue = isMistakeDue(b[1], today) ? 0 : 1;
+      if (aDue !== bDue) return aDue - bDue;
+      return (
+        (a[1].nextReviewDate || "").localeCompare(b[1].nextReviewDate || "") ||
+        a[1].stage - b[1].stage ||
+        b[1].lastWrong - a[1].lastWrong
+      );
+    });
+
+    const dateMap = new Map();
+    for (const pair of active) {
+      const dk = pair[1].lastWrongDate || toDateKey(pair[1].lastWrong);
+      if (!dateMap.has(dk)) dateMap.set(dk, []);
+      dateMap.get(dk).push(pair);
+    }
+    const byDate = Array.from(dateMap.entries())
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([dateKey, items]) => {
+        items.sort((a, b) => {
+          const aStage = (a[1].stage || 0) === 0 ? 0 : 1;
+          const bStage = (b[1].stage || 0) === 0 ? 0 : 1;
+          if (aStage !== bStage) return aStage - bStage;
+          return b[1].lastWrong - a[1].lastWrong || b[1].count - a[1].count;
+        });
+        return {
+          dateKey,
+          heading: formatDateHeading(dateKey, today),
+          shortLabel: formatFriendlyDate(dateKey, today),
+          items,
+        };
+      });
+
+    mastered.sort((a, b) => (b[1].masteredAt || b[1].lastWrong) - (a[1].masteredAt || a[1].lastWrong));
+
+    return { active, freshDue, todayFreshDue, olderFreshDue, scheduledDue, due, allSorted, byDate, mastered };
+  }
+
+  function getRecentWrongBatch(buckets) {
+    // 1) 优先取最近一条带错词的听写记录（只要其中至少还有 1 个未标为已牢记，或就是今天刚考的）
+    const today = todayKey();
+    for (const h of state.history) {
+      if (!h.wrongCount || !h.wrongWords || !h.wrongWords.length) continue;
+      const words = resolveHistoryWrongWords(h);
+      if (!words.length) continue;
+      const stillActiveCount = words.filter((w) => {
+        const m = state.mistakes[getMistakeKey(w)];
+        return m && m.status !== "mastered";
+      }).length;
+      if (stillActiveCount === 0 && h.dateKey !== today) continue;
+      const pendingFreshCount = words.filter((w) => {
+        const m = state.mistakes[getMistakeKey(w)];
+        return m && m.status !== "mastered" && (m.stage || 0) === 0;
+      }).length;
+      return {
+        source: "history",
+        title: h.title || "最近一次听写",
+        timeLabel: h.time ? String(h.time).replace(/^\d{4}\//, "") : "",
+        words,
+        pendingFreshCount,
+      };
+    }
+
+    // 2) 若听写记录被清空，但存在刚错待补的词，则按最新一批 sessionId 或最新日期汇总
+    if (buckets.freshDue.length) {
+      const latestEntry = buckets.freshDue[0][1];
+      let batch;
+      if (latestEntry.lastSessionId) {
+        batch = buckets.freshDue.filter(([, e]) => e.lastSessionId === latestEntry.lastSessionId);
+      } else {
+        batch = buckets.freshDue.filter(([, e]) => e.lastWrongDate === latestEntry.lastWrongDate);
+      }
+      if (batch.length) {
+        return {
+          source: "mistakes",
+          title: `${formatFriendlyDate(latestEntry.lastWrongDate, today)}刚错`,
+          timeLabel: "",
+          words: batch.map(([, e]) => e),
+          pendingFreshCount: batch.length,
+        };
+      }
+    }
+    return null;
+  }
+
+  function getCurrentMistakeTabPairs(buckets) {
+    if (state.mistakeTab === "due") return buckets.due;
+    if (state.mistakeTab === "byDate") return buckets.byDate.flatMap((g) => g.items);
+    if (state.mistakeTab === "all") return buckets.allSorted;
+    if (state.mistakeTab === "mastered") return buckets.mastered;
+    return buckets.due;
+  }
+
+  function renderStageDotsHtml(stage, isMastered) {
+    if (isMastered) return `<span class="eb-mastered-pill">${icon("check")}已牢记</span>`;
+    let dots = "";
+    for (let i = 1; i <= 5; i++) {
+      dots += `<i class="eb-dot${i <= stage ? " on" : ""}"></i>`;
+    }
+    return `<span class="eb-dots" aria-hidden="true">${dots}</span>`;
+  }
+
+  function createMistakeCardElement(key, item, today) {
+    const isMastered = item.status === "mastered" || item.stage >= MASTERED_STAGE;
+    const isFresh = !isMastered && (item.stage || 0) <= 0;
+    const isDue = !isMastered && isMistakeDue(item, today);
+    const isPicked = state.mistakePickMode && state.pickedMistakeKeys.has(key);
+
+    const card = document.createElement("div");
+    card.className = `mistake-card${isFresh ? " is-fresh" : isDue ? " is-due" : isMastered ? " is-mastered" : " is-scheduled"}${state.mistakePickMode ? " is-pickable" : ""}${isPicked ? " is-picked" : ""}`;
+    card.dataset.key = key;
+
+    const dateTag = formatFriendlyDate(item.lastWrongDate || toDateKey(item.lastWrong), today);
+    const statusText = isMastered
+      ? `累计练对 ${item.rightCount || 0} 次`
+      : isFresh
+      ? "刚错待补"
+      : `第${item.stage}阶 · ${formatNextReviewLabel(item, today)}`;
+
+    card.innerHTML = `
+      <div class="mistake-card-top">
+        <span class="mistake-meta-left">
+          <span class="lesson-code">${escapeHtml(item.lessonLabel)}</span>
+          <span class="mistake-date-tag">${escapeHtml(dateTag)}错</span>
+        </span>
+        ${
+          state.mistakePickMode
+            ? `<span class="pick-check-badge${isPicked ? " checked" : ""}" aria-hidden="true">${isPicked ? icon("check") : ""}</span>`
+            : `<span class="mistake-count-tag">错 ${item.count} 次</span>`
+        }
+      </div>
+      <div class="mistake-py">${escapeHtml(item.pinyin)}</div>
+      <div class="mistake-word" title="${state.mistakePickMode ? "点击勾选此词" : "点击听发音"}">${escapeHtml(item.word)}</div>
+      <div class="eb-progress-row">
+        ${renderStageDotsHtml(item.stage || 0, isMastered)}
+        <span class="eb-status-text ${isFresh ? "fresh" : isDue ? "due" : isMastered ? "mastered" : "wait"}">${escapeHtml(statusText)}</span>
+      </div>
+      <div class="mistake-foot">
+        <button type="button" class="tiny-btn play-m-btn">${icon("audio")}听读音</button>
+        ${
+          isMastered
+            ? `<button type="button" class="tiny-btn relearn-btn">再巩固</button>`
+            : ""
+        }
+      </div>
+    `;
+
+    if (state.mistakePickMode) {
+      card.addEventListener("click", (ev) => {
+        if (ev.target.closest("button")) return;
+        if (state.pickedMistakeKeys.has(key)) state.pickedMistakeKeys.delete(key);
+        else state.pickedMistakeKeys.add(key);
+        renderMistakesView();
+      });
+    } else {
+      card.querySelector(".mistake-word").addEventListener("click", () => quickPlayWord(item));
+    }
+
+    card.querySelector(".play-m-btn").addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      quickPlayWord(item);
+    });
+
+    const relearnBtn = card.querySelector(".relearn-btn");
+    if (relearnBtn) {
+      relearnBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        if (!state.mistakes[key]) return;
+        const t = todayKey();
+        state.mistakes[key] = normalizeMistakeEntry(
+          Object.assign({}, state.mistakes[key], {
+            stage: 0,
+            status: "active",
+            nextReviewDate: t,
+            streak: 0,
+            masteredAt: null,
+          })
+        );
+        saveMistakes();
+        showToast(`已将「${item.word}」放回今日待复习`);
+        renderMistakesView();
+      });
+    }
+
+    return card;
+  }
+
+  function buildMistakeGroupSection({ title, subtitle, pairs, today, sessionTitle, playLabel }) {
+    const sec = document.createElement("section");
+    sec.className = "mistake-group";
+    const head = document.createElement("div");
+    head.className = "mistake-group-head";
+    head.innerHTML = `
+      <div class="mistake-group-meta">
+        <h3>${escapeHtml(title)} <span>${pairs.length} 词</span></h3>
+        ${subtitle ? `<p>${escapeHtml(subtitle)}</p>` : ""}
+      </div>
+      <div class="mistake-group-actions">
+        <button type="button" class="tiny-btn group-play-btn">${icon("play")}${escapeHtml(playLabel || "听写这批")}</button>
+      </div>
+    `;
+    const words = pairs.map(([, e]) => e);
+    head.querySelector(".group-play-btn").addEventListener("click", () => {
+      startSession({ title: sessionTitle || `${title}（${words.length} 词）`, lessonIds: [], words });
+    });
+
+    const grid = document.createElement("div");
+    grid.className = "mistakes-grid";
+    for (const [k, item] of pairs) {
+      grid.appendChild(createMistakeCardElement(k, item, today));
+    }
+    sec.append(head, grid);
+    return sec;
+  }
+
   function renderMistakesView() {
     refreshGlobalBadges();
-    const list = Object.entries(state.mistakes).sort(
-      (a, b) => b[1].count - a[1].count || b[1].lastWrong - a[1].lastWrong
-    );
+    const today = todayKey();
+    const buckets = getMistakeBuckets(today);
+    const totalAllRecords = buckets.active.length + buckets.mastered.length;
 
-    $("btnDictateAllMistakes").disabled = list.length === 0;
-    document.querySelector(".mistakes-actions").hidden = list.length === 0;
+    // 清理已不存在的勾选项
+    for (const k of Array.from(state.pickedMistakeKeys)) {
+      if (!state.mistakes[k]) state.pickedMistakeKeys.delete(k);
+    }
+
+    const toolbar = $("mistakesToolbar");
+    toolbar.classList.toggle("hidden", totalAllRecords === 0);
+    $("cntMistakeDue").textContent = buckets.due.length;
+    $("cntMistakeDate").textContent = buckets.active.length;
+    $("cntMistakeAll").textContent = buckets.active.length;
+    $("cntMistakeMastered").textContent = buckets.mastered.length;
+    markChoice("mistakeTabBar", state.mistakeTab);
+
+    const ebHint = $("ebbinghausHint");
+    if (ebHint) {
+      if (state.mistakeTab === "all" && buckets.active.length > 0) {
+        ebHint.textContent = "遗忘曲线巩固规则：写对依次在 1 天 → 2 天 → 4 天 → 7 天 → 15 天后再次出现，6 轮跨天全对才自动移入「已牢记」；写错会退回重新巩固。";
+        ebHint.classList.remove("hidden");
+      } else if (state.mistakeTab === "byDate" && buckets.byDate.length > 0) {
+        ebHint.textContent = "按最近写错的日期自动分开，昨天补过的和今天新错的互不混杂，可按天查看或单独听写。";
+        ebHint.classList.remove("hidden");
+      } else {
+        ebHint.classList.add("hidden");
+      }
+    }
+
+    // 最近一次刚错提醒条
+    const recentBanner = $("recentWrongBanner");
+    const recentBatch = getRecentWrongBatch(buckets);
+    if (recentBatch && totalAllRecords > 0) {
+      const previewWords = recentBatch.words.slice(0, 10).map((w) => w.word).join("、");
+      const moreSuffix = recentBatch.words.length > 10 ? ` 等 ${recentBatch.words.length} 词` : "";
+      const freshHint = recentBatch.pendingFreshCount > 0
+        ? `仍有 ${recentBatch.pendingFreshCount} 词待补`
+        : "本批已补过，可随时再强化";
+      recentBanner.classList.remove("hidden");
+      recentBanner.innerHTML = `
+        <div class="recent-wrong-info">
+          <div class="recent-wrong-title">
+            <span class="recent-tag">最近刚错</span>
+            <strong>${escapeHtml(recentBatch.title)} · 错 ${recentBatch.words.length} 词</strong>
+            ${recentBatch.timeLabel ? `<span class="recent-time">${escapeHtml(recentBatch.timeLabel)}</span>` : ""}
+          </div>
+          <p class="recent-wrong-words">${escapeHtml(previewWords + moreSuffix)} <em>（${escapeHtml(freshHint)}）</em></p>
+        </div>
+        <div class="recent-wrong-btns">
+          <button type="button" class="tiny-btn recent-play-btn" id="btnRecentPlay">${icon("play")}重听这 ${recentBatch.words.length} 词</button>
+        </div>
+      `;
+      $("btnRecentPlay").addEventListener("click", () => {
+        startSession({
+          title: `重听最近错词（${recentBatch.words.length} 词）`,
+          lessonIds: [],
+          words: recentBatch.words,
+        });
+      });
+    } else {
+      recentBanner.classList.add("hidden");
+      recentBanner.innerHTML = "";
+    }
+
+    const currentPairs = getCurrentMistakeTabPairs(buckets);
+    const currentWords = currentPairs.map(([, e]) => e);
+
+    // 顶部操作按钮状态
+    document.querySelector(".mistakes-actions").hidden = totalAllRecords === 0;
+    $("btnClearAllMistakes").disabled = totalAllRecords === 0;
     $("btnClearHistory").hidden = !state.history.length;
-    $("btnClearAllMistakes").disabled = list.length === 0;
 
+    const pickToggleBtn = $("btnToggleMistakePick");
+    pickToggleBtn.classList.toggle("hidden", currentPairs.length === 0);
+    pickToggleBtn.textContent = state.mistakePickMode ? "完成挑词" : "挑词";
+    pickToggleBtn.classList.toggle("active-pick", state.mistakePickMode);
+
+    const dictateBtn = $("btnDictateAllMistakes");
+    const dictateLabel = $("btnDictateMistakesLabel");
+    dictateBtn.disabled = currentWords.length === 0;
+    const tabBtnLabels = {
+      due: `听写今日待复习 (${currentWords.length})`,
+      byDate: `听写全部错词 (${currentWords.length})`,
+      all: `听写全部错词 (${currentWords.length})`,
+      mastered: `抽查已牢记 (${currentWords.length})`,
+    };
+    dictateLabel.textContent = currentWords.length ? tabBtnLabels[state.mistakeTab] || "听写错词" : "听写错词";
+
+    // 主列表渲染
     const container = $("mistakesContainer");
     container.innerHTML = "";
+    container.classList.remove("is-grouped");
 
-    if (!list.length) {
+    if (totalAllRecords === 0) {
+      state.mistakePickMode = false;
+      state.pickedMistakeKeys.clear();
       container.innerHTML = `
         <div class="empty-card" style="grid-column: 1 / -1; margin: 0;">
           <div class="empty-icon">${icon("note")}</div>
           <h2>暂时没有错词</h2>
-          <p>批改时点一下写错的词，就可以在这里重听。</p>
+          <p>批改时点一下写错的词，会自动按日期和艾宾浩斯遗忘曲线安排复习。</p>
         </div>
       `;
-    } else {
-      for (const [key, item] of list) {
-        const card = document.createElement("div");
-        card.className = "mistake-card";
-        card.innerHTML = `
-          <div class="mistake-card-top">
-            <span class="lesson-code">${escapeHtml(item.lessonLabel)}</span>
-            <span class="mistake-count-tag">错 ${item.count} 次</span>
-          </div>
-          <div class="mistake-py">${escapeHtml(item.pinyin)}</div>
-          <div class="mistake-word" title="点击听发音">${escapeHtml(item.word)}</div>
-          <div class="mistake-foot">
-            <button type="button" class="tiny-btn play-m-btn">${icon("audio")}听读音</button>
-            <button type="button" class="tiny-btn mastered-btn">${icon("check")}已掌握</button>
+    } else if (state.mistakeTab === "due") {
+      if (!buckets.due.length) {
+        const nextUp = buckets.allSorted.find(([, e]) => (e.stage || 0) > 0);
+        const nextTip = nextUp
+          ? `下一次复习：${formatNextReviewLabel(nextUp[1], today)}（共 ${buckets.active.length} 词正在按遗忘曲线巩固中）。`
+          : `已有 ${buckets.mastered.length} 个词归入「已牢记」。`;
+        container.innerHTML = `
+          <div class="empty-card" style="grid-column: 1 / -1; margin: 0;">
+            <div class="empty-icon">${icon("check")}</div>
+            <h2>今日错词已全部复习完</h2>
+            <p>${escapeHtml(nextTip)}</p>
+            ${
+              buckets.active.length
+                ? `<button type="button" class="secondary-cta empty-jump-btn" id="btnJumpToAllMistakes">查看巩固计划 (${buckets.active.length})</button>`
+                : ""
+            }
           </div>
         `;
-        card.querySelector(".mistake-word").addEventListener("click", () => quickPlayWord(item));
-        card.querySelector(".play-m-btn").addEventListener("click", () => quickPlayWord(item));
-        card.querySelector(".mastered-btn").addEventListener("click", () => {
-          delete state.mistakes[key];
-          saveMistakes();
-          showToast(`已将「${item.word}」移出错词本`);
-          renderMistakesView();
-        });
-        container.appendChild(card);
+        const jumpBtn = $("btnJumpToAllMistakes");
+        if (jumpBtn) {
+          jumpBtn.addEventListener("click", () => {
+            state.mistakeTab = "all";
+            renderMistakesView();
+          });
+        }
+      } else {
+        const dueGroups = [];
+        if (buckets.todayFreshDue.length) {
+          dueGroups.push({
+            title: "今天新错",
+            subtitle: "今天刚写错的词，照着写几遍后可单独听写过关",
+            pairs: buckets.todayFreshDue,
+            sessionTitle: `今天新错专项听写（${buckets.todayFreshDue.length} 词）`,
+            playLabel: "听写今天",
+          });
+        }
+        if (buckets.olderFreshDue.length) {
+          dueGroups.push({
+            title: "往日待补",
+            subtitle: "之前错后尚未听写过关的词，和今天新错分开看更清楚",
+            pairs: buckets.olderFreshDue,
+            sessionTitle: `往日待补错词听写（${buckets.olderFreshDue.length} 词）`,
+            playLabel: "听写这批",
+          });
+        }
+        if (buckets.scheduledDue.length) {
+          dueGroups.push({
+            title: "今日到期复查",
+            subtitle: "以前补过、按遗忘曲线今天到期该复习的词",
+            pairs: buckets.scheduledDue,
+            sessionTitle: `到期复查听写（${buckets.scheduledDue.length} 词）`,
+            playLabel: "听写复查",
+          });
+        }
+        if (dueGroups.length > 1) {
+          container.classList.add("is-grouped");
+          for (const g of dueGroups) {
+            container.appendChild(buildMistakeGroupSection({ ...g, today }));
+          }
+        } else {
+          for (const [k, item] of buckets.due) {
+            container.appendChild(createMistakeCardElement(k, item, today));
+          }
+        }
+      }
+    } else if (state.mistakeTab === "byDate") {
+      if (!buckets.byDate.length) {
+        container.innerHTML = `
+          <div class="empty-card" style="grid-column: 1 / -1; margin: 0;">
+            <div class="empty-icon">${icon("check")}</div>
+            <h2>当前没有待巩固的错词</h2>
+            <p>已牢记的词可以在「已牢记」分类里随时查看。</p>
+          </div>
+        `;
+      } else {
+        container.classList.add("is-grouped");
+        for (const group of buckets.byDate) {
+          const freshCnt = group.items.filter(([, e]) => (e.stage || 0) === 0).length;
+          const sub = freshCnt > 0
+            ? `${freshCnt} 词待补写，${group.items.length - freshCnt} 词已补过按曲线巩固中`
+            : "当天错词均已补过，正在按艾宾浩斯曲线巩固";
+          container.appendChild(
+            buildMistakeGroupSection({
+              title: group.heading,
+              subtitle: sub,
+              pairs: group.items,
+              today,
+              sessionTitle: `${group.shortLabel}错词专项听写（${group.items.length} 词）`,
+              playLabel: "听写这天",
+            })
+          );
+        }
+      }
+    } else if (state.mistakeTab === "all") {
+      if (!buckets.allSorted.length) {
+        container.innerHTML = `
+          <div class="empty-card" style="grid-column: 1 / -1; margin: 0;">
+            <div class="empty-icon">${icon("check")}</div>
+            <h2>全部错词都已牢记啦</h2>
+            <p>可在「已牢记」里随时抽查，或继续听写新课文。</p>
+          </div>
+        `;
+      } else {
+        for (const [k, item] of buckets.allSorted) {
+          container.appendChild(createMistakeCardElement(k, item, today));
+        }
+      }
+    } else if (state.mistakeTab === "mastered") {
+      if (!buckets.mastered.length) {
+        container.innerHTML = `
+          <div class="empty-card" style="grid-column: 1 / -1; margin: 0;">
+            <div class="empty-icon">${icon("note")}</div>
+            <h2>还没有已牢记的错词</h2>
+            <p>错词按遗忘曲线依次在 1→2→4→7→15 天后听写全部写对，才会自动移入这里，防止手滑误删。</p>
+          </div>
+        `;
+      } else {
+        for (const [k, item] of buckets.mastered) {
+          container.appendChild(createMistakeCardElement(k, item, today));
+        }
       }
     }
 
-    // 渲染历史记录
+    // 更新挑词悬浮栏
+    const pickBar = $("mistakePickBar");
+    const showPickBar = state.mistakePickMode && currentPairs.length > 0;
+    pickBar.classList.toggle("hidden", !showPickBar);
+    $("view-mistakes").classList.toggle("has-selection", showPickBar);
+    if (showPickBar) {
+      const visibleKeys = new Set(currentPairs.map(([k]) => k));
+      const pickedInView = Array.from(state.pickedMistakeKeys).filter((k) => visibleKeys.has(k));
+      $("mistakePickSummary").textContent = `已选 ${pickedInView.length} 词`;
+      const allPicked = currentPairs.length > 0 && pickedInView.length === currentPairs.length;
+      $("btnPickSelectAll").textContent = allPicked ? "取消全选" : "全选当前";
+      $("btnDictatePicked").disabled = pickedInView.length === 0;
+    }
+
+    // 渲染历史记录（带快捷重听这批错词）
     const histEl = $("historyContainer");
     histEl.innerHTML = "";
     if (!state.history.length) {
       histEl.innerHTML = `<div style="color: var(--ink-muted); font-size: 13.5px;">暂无听写记录</div>`;
     } else {
       for (const h of state.history.slice(0, 15)) {
+        const wrongList = resolveHistoryWrongWords(h);
         const row = document.createElement("div");
         row.className = "history-row";
         row.innerHTML = `
-          <div>
-            <strong>${escapeHtml(h.title)}</strong>
-            <span style="color:var(--ink-muted); margin-left:8px;">${escapeHtml(h.time)}</span>
+          <div class="history-main">
+            <div>
+              <strong>${escapeHtml(h.title)}</strong>
+              <span style="color:var(--ink-muted); margin-left:8px;">${escapeHtml(h.time)}</span>
+            </div>
+            <div class="history-tags">
+              <span class="cnt-tag score">正确率 ${h.rate}%</span>
+              <span class="cnt-tag tb" style="margin-left:6px;">共 ${h.total} 词</span>
+              ${
+                h.wrongWords && h.wrongWords.length
+                  ? `<span class="cnt-tag tc" style="margin-left:6px;">错：${escapeHtml(h.wrongWords.join("、"))}</span>`
+                  : ""
+              }
+            </div>
           </div>
-          <div>
-            <span class="cnt-tag score">正确率 ${h.rate}%</span>
-            <span class="cnt-tag tb" style="margin-left:6px;">共 ${h.total} 词</span>
-            ${
-              h.wrongWords && h.wrongWords.length
-                ? `<span class="cnt-tag tc" style="margin-left:6px;">错：${escapeHtml(h.wrongWords.join("、"))}</span>`
-                : ""
-            }
-          </div>
+          ${
+            wrongList.length
+              ? `<div class="history-wrong-actions">
+                  <button type="button" class="tiny-btn hist-play-btn">${icon("play")}重听错词 (${wrongList.length})</button>
+                </div>`
+              : ""
+          }
         `;
+        if (wrongList.length) {
+          row.querySelector(".hist-play-btn").addEventListener("click", () => {
+            startSession({
+              title: `错词复听 · ${h.title}`,
+              lessonIds: [],
+              words: wrongList,
+            });
+          });
+        }
         histEl.appendChild(row);
       }
     }
@@ -1831,8 +2728,8 @@
         words: picked,
       });
     });
-    $("btnStartMistakesQuick").addEventListener("click", startMistakeDictation);
-    $("btnDictateAllMistakes").addEventListener("click", startMistakeDictation);
+    $("btnStartMistakesQuick").addEventListener("click", startQuickMistakeDictation);
+    $("btnDictateAllMistakes").addEventListener("click", startCurrentTabMistakeDictation);
 
     $("btnStartSelected").addEventListener("click", () => {
       const ids = Array.from(state.selectedLessonIds);
@@ -1906,7 +2803,11 @@
       globalStrokeOrder = [];
     });
 
-    // 总结页按钮
+    // 总结页筛选与按钮
+    bindSegmented("reviewFilterSeg", (val) => {
+      state.reviewFilter = val;
+      renderSummaryView();
+    });
     $("btnPracticeWrongOnly").addEventListener("click", () => {
       if (!state.session) return;
       const wrongWords = state.session.items.filter((i) => i.status === "wrong");
@@ -2032,9 +2933,51 @@
     });
 
     // 错词本操作
+    bindSegmented("mistakeTabBar", (val) => {
+      state.mistakeTab = val;
+      state.pickedMistakeKeys.clear();
+      renderMistakesView();
+    });
+    $("btnToggleMistakePick").addEventListener("click", () => {
+      state.mistakePickMode = !state.mistakePickMode;
+      state.pickedMistakeKeys.clear();
+      renderMistakesView();
+    });
+    $("btnPickSelectAll").addEventListener("click", () => {
+      const buckets = getMistakeBuckets();
+      const pairs = getCurrentMistakeTabPairs(buckets);
+      const allSelected = pairs.length > 0 && pairs.every(([k]) => state.pickedMistakeKeys.has(k));
+      if (allSelected) {
+        pairs.forEach(([k]) => state.pickedMistakeKeys.delete(k));
+      } else {
+        pairs.forEach(([k]) => state.pickedMistakeKeys.add(k));
+      }
+      renderMistakesView();
+    });
+    $("btnPickCancel").addEventListener("click", () => {
+      state.mistakePickMode = false;
+      state.pickedMistakeKeys.clear();
+      renderMistakesView();
+    });
+    $("btnDictatePicked").addEventListener("click", () => {
+      const words = Array.from(state.pickedMistakeKeys)
+        .map((k) => state.mistakes[k])
+        .filter(Boolean);
+      if (!words.length) return;
+      state.mistakePickMode = false;
+      state.pickedMistakeKeys.clear();
+      startSession({
+        title: `自选错词专项听写（${words.length} 词）`,
+        lessonIds: [],
+        words,
+      });
+    });
+
     $("btnClearAllMistakes").addEventListener("click", () => {
-      if (!confirm("确定清空整个错词本吗？")) return;
+      if (!confirm("确定清空全部错词记录（包含巩固中与已牢记的词）吗？")) return;
       state.mistakes = {};
+      state.mistakePickMode = false;
+      state.pickedMistakeKeys.clear();
       saveMistakes();
       renderMistakesView();
       showToast("错词本已清空");
@@ -2078,16 +3021,43 @@
     });
   }
 
-  function startMistakeDictation() {
-    const arr = Object.values(state.mistakes);
-    if (!arr.length) {
-      showToast("错词本还是空的哦");
+  function startQuickMistakeDictation() {
+    const buckets = getMistakeBuckets();
+    if (buckets.due.length) {
+      const words = buckets.due.map(([, e]) => e);
+      startSession({
+        title: `今日错词复习（${words.length} 词）`,
+        lessonIds: [],
+        words,
+      });
       return;
     }
+    if (buckets.active.length) {
+      state.mistakeTab = "all";
+      switchTab("mistakes");
+      showToast("今天的错词已复习完，可在巩固计划中查看");
+      return;
+    }
+    showToast("错词本还是空的哦");
+  }
+
+  function startCurrentTabMistakeDictation() {
+    const buckets = getMistakeBuckets();
+    const words = getCurrentMistakeTabPairs(buckets).map(([, e]) => e);
+    if (!words.length) {
+      showToast("当前分类暂时没有需要听写的词");
+      return;
+    }
+    const titleMap = {
+      due: `今日错词复习（${words.length} 词）`,
+      byDate: `全部错词专项听写（${words.length} 词）`,
+      all: `全部错词专项听写（${words.length} 词）`,
+      mastered: `已牢记词汇抽查（${words.length} 词）`,
+    };
     startSession({
-      title: `错词本专项听写（${arr.length} 词）`,
+      title: titleMap[state.mistakeTab] || `错词专项听写（${words.length} 词）`,
       lessonIds: [],
-      words: arr,
+      words,
     });
   }
 

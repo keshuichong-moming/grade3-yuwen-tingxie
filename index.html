@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="manifest" href="manifest.json" />
   <title>语文听写 · 三年级上册</title>
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="symbols"><defs><symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6C8 3 5 4 2 4.5v15c4-1 7-1 10 1 3-2 6-2 10-1v-15C18 4 16 3 12 6v14"/></symbol><symbol id="i-note" viewBox="0 0 24 24"><rect x="5" y="3" width="16" height="18" rx="3"/><path d="M3 7h4M3 12h4M3 17h4M11 8h6m-6 4h4"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v9a2 2 0 0 1-2 2h-5v-7h-4v7H5a2 2 0 0 1-2-2Z"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M6.5 4.9q0-1.8 1.6-.9l12 7.2q1.2.8 0 1.6L8.1 20q-1.6.9-1.6-.9Z" fill="currentColor" stroke="none"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6"/></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="m4 15 12-12a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1Zm10-10 5 5M4 15l5 5"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol><symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q2 0 4-3m6-7q1-2 3-2h3m-3-3 3 3-3 3"/></symbol><symbol id="i-audio" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13-.6a5 5 0 0 1 0 7.2m3-11a10 10 0 0 1 0 14.8"/></symbol><symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 16v-4a9 9 0 0 1 18 0v4"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol><symbol id="i-undo" viewBox="0 0 24 24"><path d="m9 5-6 6 6 6M4 11h10q7 0 7 8"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol><symbol id="i-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5m-12 9H3V9h18v8h-3M6 14h12v7H6Zm11-2h1"/></symbol><symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></symbol><symbol id="i-flag" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 4q0-2 2-2h12q2 0 2 2v17q0 2-2 1l-6-4-6 4q-2 1-2-1Z"/><path d="M9 7h6" stroke="white" stroke-linecap="round"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1"/></symbol></defs></svg>
@@ -185,6 +185,12 @@
             <span>共 <b id="sumTotal"></b> 词</span><span>写对 <b id="sumRight"></b></span><span>写错 <b id="sumWrong"></b></span><span>正确率 <b id="sumRate"></b></span>
           </div>
         </div>
+        <div class="review-filter-bar hidden" id="reviewFilterBar">
+          <div class="segmented" id="reviewFilterSeg">
+            <button class="seg-btn active" type="button" data-value="all" aria-pressed="true" id="btnReviewFilterAll">全部</button>
+            <button class="seg-btn" type="button" data-value="wrong" aria-pressed="false" id="btnReviewFilterWrong">只看错词</button>
+          </div>
+        </div>
         <div id="reviewGrid" class="review-grid"></div>
         <div class="summary-actions-bar">
           <button class="ghost-btn" id="btnFinishBackHome">返回选课</button>
@@ -218,13 +224,35 @@
     </section>
     <section class="view" id="view-mistakes">
       <div class="page-heading mistakes-header">
-        <div><h1>错词本</h1><p id="statMistakeCard">待复习 <b id="statMistakeWords">0</b> 个词</p></div>
+        <div>
+          <h1>错词本</h1>
+          <p id="statMistakeCard">今日待复习 <b id="statMistakeWords">0</b> 词<span class="mistake-sub-stats" id="statMistakeSub"></span></p>
+        </div>
         <div class="mistakes-actions">
           <button class="ghost-btn danger-ghost" id="btnClearAllMistakes" disabled>清空</button>
-          <button class="primary-cta" id="btnDictateAllMistakes" disabled><svg class="ico ico-play" aria-hidden="true"><use href="#i-play"/></svg>听写错词</button>
+          <button class="ghost-btn hidden" id="btnToggleMistakePick" type="button">挑词</button>
+          <button class="primary-cta" id="btnDictateAllMistakes" disabled><svg class="ico ico-play" aria-hidden="true"><use href="#i-play"/></svg><span id="btnDictateMistakesLabel">听写错词</span></button>
         </div>
       </div>
+      <div id="recentWrongBanner" class="recent-wrong-banner hidden"></div>
+      <div class="mistakes-toolbar hidden" id="mistakesToolbar">
+        <div class="segmented" id="mistakeTabBar" role="tablist" aria-label="错词本分组">
+          <button class="seg-btn active" type="button" data-value="due" aria-pressed="true">今日待复习 <em class="tab-cnt" id="cntMistakeDue">0</em></button>
+          <button class="seg-btn" type="button" data-value="byDate" aria-pressed="false">按日期看 <em class="tab-cnt" id="cntMistakeDate">0</em></button>
+          <button class="seg-btn" type="button" data-value="all" aria-pressed="false">全部巩固 <em class="tab-cnt" id="cntMistakeAll">0</em></button>
+          <button class="seg-btn" type="button" data-value="mastered" aria-pressed="false">已牢记 <em class="tab-cnt" id="cntMistakeMastered">0</em></button>
+        </div>
+        <p class="ebbinghaus-hint hidden" id="ebbinghausHint"></p>
+      </div>
       <div id="mistakesContainer" class="mistakes-grid"></div>
+      <div class="launch-bar hidden" id="mistakePickBar">
+        <div class="selection-info">
+          <div><strong id="mistakePickSummary" aria-live="polite">已选 0 词</strong><span id="mistakePickHint">点卡片勾选，单独听写这几个词</span></div>
+          <button type="button" id="btnPickSelectAll" class="link-btn">全选当前</button>
+          <button type="button" id="btnPickCancel" class="link-btn">取消</button>
+        </div>
+        <button type="button" class="primary-cta" id="btnDictatePicked" disabled><svg class="ico ico-play" aria-hidden="true"><use href="#i-play"/></svg>听写所选</button>
+      </div>
       <div class="history-section">
         <div class="history-header"><h2>听写记录</h2><button class="tiny-link" id="btnClearHistory">清除记录</button></div>
         <div id="historyContainer" class="history-list"></div>
@@ -295,6 +323,6 @@
   <div class="toast hidden" role="status" id="toast"></div>
 
   <script src="data.js"></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
