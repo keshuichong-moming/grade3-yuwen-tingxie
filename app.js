@@ -881,6 +881,7 @@
       state.mistakePickMode = false;
       state.pickedMistakeKeys.clear();
     }
+    if (tabName === "today") openTodayPicker();
     if (tabName === "select") renderSelectView();
     if (tabName === "vocab") renderVocabView();
     if (tabName === "mistakes") {
@@ -910,6 +911,11 @@
       subEl.textContent = parts.length ? ` · ${parts.join(" · ")}` : "";
     }
 
+    const practice = state.history.find(h => h.dateKey === todayKey() && !h.reviewCleared);
+    document.querySelectorAll(".today-entry small").forEach(el => {
+      el.textContent = practice ? new Date(practice.timestamp || practice.id).toLocaleTimeString("zh-CN",
+        {hour:"2-digit", minute:"2-digit",hour12:false}) + " · " + practice.total + " 词" : "直接选错词";
+    });
     const latest = !state.session && getReviewData(state.history[0]);
     const showPractice = !!(state.session || latest);
     $("navPracticeBtn").classList.toggle("hidden", !showPractice);
@@ -1007,6 +1013,139 @@
     return `组合听写（已选 ${ids.length} 课）`;
   }
 
+  // 补改不需要重新播放。优先使用原批次，历史不全时仍可从错词本和词库补选。
+  let todayPicker;
+  function openTodayPicker() {
+    const date = todayKey();
+    const yesterday = addDaysToKey(date, -1);
+    const all = collectWordsForLessons(state.vocab.lessons.map(l => l.id), "all");
+    const words = new Map(all.map(w => [getMistakeKey(w), w]));
+    const sources = new Map();
+    const latest = new Map();
+    const seenToday = new Set();
+    const yesterdayKeys = new Set();
+    for (const h of state.history) {
+      if (h.dateKey !== date || h.reviewCleared) continue;
+      const review = getReviewData(h, true);
+      if (!review) continue;
+      const session = state.session?.historyId === h.id ? state.session : buildReviewSession(h, review, false);
+      const keys = [];
+      for (const item of session.items) {
+        const key = getMistakeKey(item);
+        const m = state.mistakes[key];
+        if (review.manual && item.status !== "wrong" &&
+            !(m?.lastRightAt && Number(h.sessionId.split("_")[0]) <= m.lastRightAt && m.lastRightAt <= h.timestamp)) continue;
+        keys.push(key);
+        if (!words.has(key)) words.set(key, item);
+        if (!latest.has(key)) latest.set(key, {session, item});
+        seenToday.add(key);
+      }
+      if (keys.length && !review.manual) {
+        const time = new Date(h.timestamp || h.id).toLocaleTimeString("zh-CN", {hour:"2-digit", minute:"2-digit", hour12:false});
+        sources.set(String(h.id), {label: time + " · " + h.title, keys, session});
+      }
+    }
+    for (const [key, m] of Object.entries(state.mistakes)) {
+      if (!words.has(key)) words.set(key, m);
+      if (m.lastRightDate === date || m.lastWrongDate === date) seenToday.add(key);
+      if (m.wrongDates.includes(yesterday)) yesterdayKeys.add(key);
+    }
+    const scope = $("todayScope");
+    const lastId = state.history[0]?.id;
+    const previous = todayPicker?.date === date && todayPicker.lastId === lastId ? scope.value : "";
+    const onlyManual = seenToday.size && [...seenToday].every(key =>
+      !latest.has(key) && state.mistakes[key]?.lastSessionId === "manual_" + date);
+    const allToday = {label: "今天有记录的词", keys:[...seenToday]};
+    if (seenToday.size) sources.set("today", allToday);
+    if (yesterdayKeys.size) sources.set("yesterday", {label:"昨天的错词", keys:[...yesterdayKeys]});
+    sources.set("all", {label:"全部词库", keys:[...words.keys()]});
+    scope.replaceChildren();
+    for (const [value, source] of sources) {
+      scope.add(new Option(source.label + (source.session ? "" : " · " + source.keys.length + " 词"), value));
+    }
+    if (sources.has(previous)) scope.value = previous;
+    else if (onlyManual) scope.value = "all";
+    todayPicker = {date, words, sources, latest, seenToday, lastId};
+    $("todaySearch").value = "";
+    renderTodayWords();
+  }
+
+  function renderTodayWords() {
+    const {words, sources, latest, seenToday, date} = todayPicker;
+    const scope = $("todayScope").value;
+    const source = sources.get(scope);
+    const q = $("todaySearch").value.trim().toLowerCase();
+    const query = normalizePinyinForSearch(q).replace(/\s/g, "");
+    const list = $("todayWords");
+    list.replaceChildren();
+    const hint = scope === "yesterday" ? "从昨天的错词里选出今天又写错的词。昨天的记录会保留。" :
+      !seenToday.size ? "这里没有今天的听写记录。请对照本子选出写错的词，点一下就保存。" :
+      "点一下写错的词，再点一次取消。每次选择都会自动保存。";
+    $("todayHint").textContent = hint;
+    const byKey = source.session && new Map(source.session.items.map(w => [getMistakeKey(w), w]));
+    let count = 0;
+    let visible = 0;
+    let group;
+    let lessonId;
+    for (const key of source.keys) {
+      const binding = byKey ? {session:source.session, item:byKey.get(key)} : latest.get(key);
+      const w = binding?.item || words.get(key);
+      const m = state.mistakes[key];
+      const marked = binding ? w.status === "wrong" : m?.lastWrongDate === date && !(m.lastRightAt > m.lastWrong);
+      if (marked) count++;
+      if (q && ![w.word,w.lessonLabel,w.lessonTitle].join(" ").includes(q) &&
+        !normalizePinyinForSearch(w.pinyin).replace(/\s/g,"").includes(query)) continue;
+      if (!group || (scope === "all" && lessonId !== w.lessonId)) {
+        lessonId = w.lessonId;
+        if (scope === "all") {
+          const title = document.createElement("h3");
+          title.textContent = [w.lessonLabel, w.lessonTitle].filter(Boolean).join("  ");
+          list.append(title);
+        }
+        group = document.createElement("div");
+        group.className = "today-group";
+        list.append(group);
+      }
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "today-word";
+      button.textContent = w.word;
+      button.setAttribute("aria-pressed", String(!!marked));
+      button.onclick = () => {
+        if (date !== todayKey()) return openTodayPicker();
+        if (binding) {
+          if (w._locked) return showToast(w._locked);
+          w.status = marked ? "right" : "wrong";
+          syncItemMistakeState(w, binding.session);
+          updateLatestHistoryRecord(binding.session);
+        } else if (marked) {
+          // 仅撤销本次补选。没有原始快照时不清除历史错词。
+          if (!m.todayUndo || m.todayUndo.at !== m.lastWrong) return showToast("这条旧记录已标错，原批改进度未保存");
+          if (m.todayUndo.before) state.mistakes[key] = m.todayUndo.before;
+          else delete state.mistakes[key];
+        } else {
+          const before = m ? {...m} : null;
+          if (before) delete before.todayUndo;
+          const prior = before?.lastRightDate === date
+            ? {...before, rightCount:Math.max(0,before.rightCount-1), lastRightAt:null, lastRightDate:null}
+            : before;
+          const now = Date.now();
+          syncItemMistakeState({...w, status:"wrong", _preMistake:prior}, {id:"manual_"+date, gradedAt:now, gradedDate:date});
+          state.mistakes[key].todayUndo = {at:now, before};
+        }
+        saveMistakes();
+        refreshGlobalBadges();
+        if (!marked) seenToday.add(key);
+        renderTodayWords();
+        list.querySelectorAll("button")[index]?.focus({preventScroll:true});
+      };
+      const index = visible++;
+      group.append(button);
+    }
+    if (!group) list.textContent = "没找到这个词，试试输入一个字，或切换到全部词库。";
+    $("todayCount").textContent = "已标错 " + count + " 词";
+  }
+
   function mistakeReviews(date) {
     return state.history.filter(h => h.dateKey === date && !h.lessonIds?.length &&
       !h.title?.startsWith("全册随机抽测") && getReviewData(h));
@@ -1033,6 +1172,7 @@
 
   // 指定日期和词数范围的本机快捷入口。链接本身不含词单，打开不写入成绩。
   function openReviewLink() {
+    if (location.hash === "#today") return switchTab("today");
     const params = new URLSearchParams(location.hash.slice(1));
     const date = params.get("review");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return;
@@ -1040,6 +1180,7 @@
     const matches = records.filter(h => h.total >= Number(params.get("min") || 0) &&
       h.total <= Number(params.get("max") || Infinity));
     if (matches.length === 1) return resumeReview(matches[0]);
+    if (!records.length && date === todayKey()) return switchTab("today");
     switchTab("select");
     renderReviewShortcuts(matches.length ? matches : records,
       "这里没有找到当天的错词复习记录。请用听写时的设备和浏览器打开，或到错词本底部查看听写记录。");
@@ -1048,7 +1189,7 @@
 
   function renderSelectView() {
     refreshGlobalBadges();
-    renderReviewShortcuts(mistakeReviews(todayKey()).slice(0, 1));
+    renderReviewShortcuts([]);
     syncSettingsUI();
     const units = new Map();
     for (const lesson of state.vocab.lessons) {
@@ -1990,6 +2131,14 @@
     if (state.session && !state.session.finished &&
         !confirm("还有听写没完成，结束当前听写并打开这次批改吗？")) return;
     stopAudioAndTimer();
+    $("reviewSearch").value = "";
+    state.session = buildReviewSession(h, review);
+    state.reviewFilter = "all";
+    refreshGlobalBadges();
+    switchTab("practice");
+  }
+
+  function buildReviewSession(h, review, includeInk = true) {
     const wrong = new Set(h.wrongKeys);
     const newer = new Set();
     for (const record of state.history) {
@@ -2006,7 +2155,7 @@
       const key = getMistakeKey(word);
       const m = state.mistakes[key];
       const item = {...word, status: wrong.has(key) ? "wrong" : "right",
-        snapshots: restoreInk(review.ink?.[i]), strokesData: []};
+        snapshots: includeInk ? restoreInk(review.ink?.[i]) : [], strokesData: []};
       if (newer.has(key) || Math.max(m?.lastWrong || 0, m?.lastRightAt || 0) > h.timestamp) {
         item._locked = "已在后续听写中批改";
       }
@@ -2014,11 +2163,7 @@
       if (!s.legacy) syncItemMistakeState(item, s, {});
       return item;
     });
-    $("reviewSearch").value = "";
-    state.session = s;
-    state.reviewFilter = "all";
-    refreshGlobalBadges();
-    switchTab("practice");
+    return s;
   }
 
   function recordSessionHistory() {
@@ -2050,8 +2195,7 @@
     saveHistory();
   }
 
-  function updateLatestHistoryRecord() {
-    const s = state.session;
+  function updateLatestHistoryRecord(s = state.session) {
     if (!s || !state.history.length) return;
     const target = state.history.find((h) => h.id === s.historyId);
     if (!target) return;
@@ -2895,6 +3039,16 @@
   }
 
   function bindEvents() {
+    document.querySelectorAll(".today-entry").forEach(button => {
+      button.onclick = () => switchTab("today");
+    });
+    $("todayDone").onclick = () => switchTab("mistakes");
+    $("todayScope").onchange = () => {
+      $("todaySearch").value = "";
+      renderTodayWords();
+    };
+    $("todaySearch").oninput = renderTodayWords;
+
     // 顶部导航
     document.querySelectorAll(".nav-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
