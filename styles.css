@@ -634,3 +634,21 @@ kbd {font:inherit;background:white;border:1px solid #dfe7e3;border-radius:5px;pa
   .word-chip-badge {font-size:9px;color:#333}
   .cnt-tag,.lesson-page,.lesson-code {color:#333}
 }
+
+#reviewInfo {color:var(--ink-muted);font-size:13px}
+.hist-review-btn {color:var(--deep);background:var(--mint);border-color:transparent}
+.history-wrong-actions {flex-wrap:wrap;max-width:100%}
+@media (max-width:390px) {
+  .history-wrong-actions button {padding-inline:7px}
+  .has-session .nav-btn {padding-inline:5px}
+}
+#reviewSearchWrap {margin-bottom:14px}
+.summary-hero>div:first-child {min-width:0;overflow-wrap:anywhere}
+.review-card[aria-disabled=true] {cursor:default}
+.review-status-pill {white-space:nowrap}
+#reviewShortcuts {display:grid;gap:10px;margin-top:14px;color:var(--ink-muted);font-size:14px}
+.resume-review {justify-content:space-between;white-space:normal;text-align:left;background:white;padding:12px 16px;border:1px solid #cce5dc;border-radius:16px}
+.resume-review strong,.resume-review small {display:block}
+.resume-review strong {font-size:16px;color:var(--ink)}
+.resume-review small {font-size:13px;margin-top:2px}
+.resume-review b {white-space:nowrap;color:white;background:var(--green);border-radius:11px;padding:10px 14px;font-weight:600}

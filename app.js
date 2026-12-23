@@ -274,11 +274,41 @@
   }
 
   function saveMistakes() {
-    localStorage.setItem(STORAGE_KEYS.MISTAKES, JSON.stringify(state.mistakes));
+    try {
+      localStorage.setItem(STORAGE_KEYS.MISTAKES, JSON.stringify(state.mistakes));
+    } catch (_) {
+      showToast("错词本未能保存，请先别关闭页面");
+    }
   }
 
   function saveHistory() {
-    localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history.slice(0, 40)));
+    // 先舍弃最早的笔迹和批改快照，始终优先保留原有的成绩与错词记录。
+    state.history.length = Math.min(state.history.length, 40);
+    const records = state.history;
+    for (const h of records.slice(15)) delete h.review;
+    // 为后续点错词、改词库预留空间，避免大批量手写耗尽浏览器配额。
+    for (;;) {
+      const data = JSON.stringify(records);
+      const oldest = [...records].reverse().find(h => h.review);
+      if (!oldest || data.length <= 1800000) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.HISTORY, data);
+          return;
+        } catch (err) {
+          if (!oldest || err.name !== "QuotaExceededError") {
+            showToast("听写记录未保存，请先别关闭本页");
+            return;
+          }
+        }
+      }
+      if (oldest.review.ink) {
+        delete oldest.review.ink;
+        if (oldest === records[0]) showToast("存储空间不足，本次笔迹仅在当前页保留");
+      } else {
+        delete oldest.review;
+        if (oldest === records[0]) showToast("空间不足，请在关闭本页前完成批改");
+      }
+    }
   }
 
   function saveSettings() {
@@ -880,9 +910,12 @@
       subEl.textContent = parts.length ? ` · ${parts.join(" · ")}` : "";
     }
 
-    $("navPracticeBtn").classList.toggle("hidden", !state.session);
-    $("resumeLabel").textContent = state.session?.finished ? "批改" : "听写中";
-    document.querySelector(".topbar").classList.toggle("has-session", !!state.session);
+    const latest = !state.session && getReviewData(state.history[0]);
+    const showPractice = !!(state.session || latest);
+    $("navPracticeBtn").classList.toggle("hidden", !showPractice);
+    $("resumeLabel").textContent = latest?.manual || state.session?.manualTotal
+      ? "补记错词" : latest || state.session?.finished ? "继续批改" : "听写中";
+    document.querySelector(".topbar").classList.toggle("has-session", showPractice);
 
     const badge = $("mistakeBadge");
     if (st.dueMistakes > 0) {
@@ -974,8 +1007,48 @@
     return `组合听写（已选 ${ids.length} 课）`;
   }
 
+  function mistakeReviews(date) {
+    return state.history.filter(h => h.dateKey === date && !h.lessonIds?.length &&
+      !h.title?.startsWith("全册随机抽测") && getReviewData(h));
+  }
+
+  function renderReviewShortcuts(records, emptyMessage = "") {
+    const box = $("reviewShortcuts");
+    box.hidden = !records.length && !emptyMessage;
+    box.replaceChildren();
+    if (!records.length) box.textContent = emptyMessage;
+    for (const h of records) {
+      const row = document.createElement("button");
+      row.className = "resume-review";
+      row.type = "button";
+      const when = new Date(h.timestamp || h.id).toLocaleTimeString("zh-CN", {hour:"2-digit",minute:"2-digit",hour12:false});
+      row.innerHTML = `<span><strong></strong><small></small></span><b></b>`;
+      row.querySelector("strong").textContent = `错词复习 · ${h.total} 词`;
+      row.querySelector("small").textContent = `${formatFriendlyDate(h.dateKey)} ${when} · 已标错 ${h.wrongCount} 词`;
+      row.querySelector("b").textContent = getReviewData(h).manual ? "补记错词" : "继续批改";
+      row.onclick = () => resumeReview(h);
+      box.append(row);
+    }
+  }
+
+  // 指定日期和词数范围的本机快捷入口。链接本身不含词单，打开不写入成绩。
+  function openReviewLink() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const date = params.get("review");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return;
+    const records = mistakeReviews(date);
+    const matches = records.filter(h => h.total >= Number(params.get("min") || 0) &&
+      h.total <= Number(params.get("max") || Infinity));
+    if (matches.length === 1) return resumeReview(matches[0]);
+    switchTab("select");
+    renderReviewShortcuts(matches.length ? matches : records,
+      "这里没有找到当天的错词复习记录。请用听写时的设备和浏览器打开，或到错词本底部查看听写记录。");
+    window.scrollTo(0, 0);
+  }
+
   function renderSelectView() {
     refreshGlobalBadges();
+    renderReviewShortcuts(mistakeReviews(todayKey()).slice(0, 1));
     syncSettingsUI();
     const units = new Map();
     for (const lesson of state.vocab.lessons) {
@@ -1544,7 +1617,7 @@
 
   // 基于“本轮批改前原始快照”幂等计算单条词的错词本 & 艾宾浩斯状态
   // 无论家长在批改页反复点错/取消多少次，都绝不重复累加错次、不丢旧日期、不误删写对的旧错词
-  function syncItemMistakeState(item, session) {
+  function syncItemMistakeState(item, session, mistakes = state.mistakes) {
     const key = getMistakeKey(item);
     const prev = item._preMistake ? normalizeMistakeEntry(clone(item._preMistake)) : null;
     const today = (session && session.gradedDate) || todayKey();
@@ -1552,7 +1625,7 @@
 
     if (item.status === "wrong") {
       const wrongDates = prev ? Array.from(new Set([today, ...(prev.wrongDates || [])])).sort().reverse() : [today];
-      state.mistakes[key] = normalizeMistakeEntry({
+      mistakes[key] = normalizeMistakeEntry({
         word: item.word,
         pinyin: item.pinyin || (prev && prev.pinyin) || "",
         source: item.source || (prev && prev.source) || "textbook",
@@ -1583,17 +1656,22 @@
       return;
     }
 
+    if (item._legacyRight) {
+      mistakes[key] = item._legacyRight;
+      item._gradeFeedback = null;
+      return;
+    }
     // item.status === "right"
     if (!prev) {
       // 本轮前不在错词本中，且本次写对（或误点错后取消）→ 保持不在错词本
-      delete state.mistakes[key];
+      delete mistakes[key];
       item._gradeFeedback = null;
       return;
     }
 
     // 本轮前已在错词本中，且本次写对 → 绝不直接删除，按艾宾浩斯遗忘曲线稳步晋升
     if (prev.status === "mastered" || prev.stage >= MASTERED_STAGE) {
-      state.mistakes[key] = normalizeMistakeEntry(
+      mistakes[key] = normalizeMistakeEntry(
         Object.assign({}, prev, {
           rightCount: prev.rightCount + 1,
           lastRightAt: now,
@@ -1607,7 +1685,7 @@
     const dueNow = isMistakeDue(prev, today);
     if (!dueNow) {
       // 未到下次复习日提前复习答对：记录练对次数，保持原定艾宾浩斯节奏，避免同天连刷毕业
-      state.mistakes[key] = normalizeMistakeEntry(
+      mistakes[key] = normalizeMistakeEntry(
         Object.assign({}, prev, {
           rightCount: prev.rightCount + 1,
           lastRightAt: now,
@@ -1623,7 +1701,7 @@
 
     const nextStage = prev.stage + 1;
     if (nextStage >= MASTERED_STAGE) {
-      state.mistakes[key] = normalizeMistakeEntry(
+      mistakes[key] = normalizeMistakeEntry(
         Object.assign({}, prev, {
           stage: MASTERED_STAGE,
           status: "mastered",
@@ -1641,7 +1719,7 @@
 
     const intervalDays = EBBINGHAUS_INTERVALS[nextStage] || 1;
     const nextDate = addDaysToKey(today, intervalDays);
-    state.mistakes[key] = normalizeMistakeEntry(
+    mistakes[key] = normalizeMistakeEntry(
       Object.assign({}, prev, {
         stage: nextStage,
         status: "active",
@@ -1664,7 +1742,7 @@
     const s = state.session;
     if (!s) return;
 
-    const total = s.items.length;
+    const total = s.manualTotal || s.items.length;
     const wrongItems = s.items.filter((it) => it.status === "wrong");
     const wrongCount = wrongItems.length;
     const rightCount = total - wrongCount;
@@ -1683,13 +1761,22 @@
       ? "点写错的词会退回今日待补；写对的旧错词不会删掉，会按艾宾浩斯计划延后复查。"
       : "点一下写错的词，自动加入错词本。再点一次可取消。";
 
+    if (s.legacy) $("reviewTip").textContent = "旧记录的顺序可能不同。请对照本子点写错的词，补标后会自动保存。";
+    const manual = !!s.manualTotal;
+    const query = $("reviewSearch").value.trim().toLowerCase();
+    $("reviewSearchWrap").hidden = !manual;
+    $("btnRetrySameSet").hidden = manual;
+    $("summaryHeadline").textContent = manual ? "补记错词" : "对照批改";
+    if (manual) $("reviewTip").textContent = "旧版没有留下完整词单。请对照本子，在词库中搜出写错的词，点一下补记。清空搜索可查看已标的错词。";
+    const record = state.history.find(h => h.id === s.historyId);
+    $("reviewInfo").textContent = record ? record.title + " · " + record.time : "";
     if (wrongCount === 0 && state.reviewFilter === "wrong") {
       state.reviewFilter = "all";
     }
 
     const filterBar = $("reviewFilterBar");
     if (filterBar) {
-      filterBar.classList.toggle("hidden", wrongCount === 0);
+      filterBar.classList.toggle("hidden", manual || wrongCount === 0);
       $("btnReviewFilterAll").textContent = `全部 (${total})`;
       $("btnReviewFilterWrong").textContent = `只看错词 (${wrongCount})`;
       markChoice("reviewFilterSeg", state.reviewFilter);
@@ -1710,8 +1797,14 @@
     s.items.forEach((item, idx) => {
       if (state.reviewFilter === "wrong" && item.status !== "wrong") return;
       const isWrong = item.status === "wrong";
+      if (manual) {
+        if (!query && !isWrong) return;
+        const label = [item.word, item.lessonLabel, item.lessonTitle].join(" ");
+        if (query && !label.includes(query) &&
+            !normalizePinyinForSearch(item.pinyin).replace(/ /g,"").includes(normalizePinyinForSearch(query).replace(/ /g,""))) return;
+      }
       const hasSnaps = item.snapshots && item.snapshots.length > 0;
-      const fb = item._gradeFeedback;
+      const fb = item._locked ? {type: "keep", text: item._locked} : item._gradeFeedback;
       const fbHtml = fb
         ? `<div class="review-eb-tag ${escapeHtml(fb.type)}">${escapeHtml(fb.text)}</div>`
         : "";
@@ -1726,7 +1819,7 @@
         if (ev.target === card && ["Enter", "Space"].includes(ev.code)) {
           ev.preventDefault();
           card.click();
-          const targetIdx = state.reviewFilter === "wrong" ? 0 : idx;
+          const targetIdx = manual || state.reviewFilter === "wrong" ? 0 : idx;
           grid.children[targetIdx]?.focus({ preventScroll: true });
         }
       });
@@ -1776,12 +1869,19 @@
         `;
       }
 
+      if (manual) {
+        card.querySelector(".review-card-head span").textContent = item.lessonLabel;
+        if (!isWrong) card.querySelector(".review-status-pill").textContent = "点此补记";
+      }
+      if (item._locked) card.setAttribute("aria-disabled","true");
       card.querySelector(".review-play-btn").addEventListener("click", (ev) => {
         ev.stopPropagation();
         quickPlayWord(item);
       });
 
       card.addEventListener("click", () => {
+        if (item._locked) return showToast(item._locked);
+        if (manual && !isWrong && wrongCount >= total) return showToast("已达到本次听写词数");
         item.status = item.status === "wrong" ? "right" : "wrong";
         syncItemMistakeState(item, s);
         saveMistakes();
@@ -1792,9 +1892,134 @@
 
       grid.appendChild(card);
     });
+    if (manual && !grid.childElementCount) grid.textContent = query ? "没找到这个词，试试只输入一个字。" : "还没有标错的词。";
   }
 
   // ================= 错词本、艾宾浩斯与历史记录 =================
+
+  function snapshotReview(s) {
+    // 保留原顺序及批改前状态。错对以同一条历史的 wrongKeys 为准。
+    const items = s.items.map(({status, pinyinShown, snapshots, strokesData, _gradeFeedback, ...word}) => word);
+    const review = {items, gradedAt: s.gradedAt, writeMode: s.writeMode, legacy: s.legacy};
+    if (s.items.some(it => it.strokesData?.length)) {
+      review.ink = s.items.map(it => it.strokesData.map(cell =>
+        cell.map(stroke => stroke.map(p => [Math.round(p.x), Math.round(p.y)]))));
+    }
+    return review;
+  }
+
+  function restoreInk(cells) {
+    if (!cells?.length) return [];
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 148;
+    const ctx = canvas.getContext("2d");
+    return cells.map(cell => {
+      const strokes = cell.map(stroke => stroke.map(([x,y]) => ({x,y})));
+      redrawCanvasCell({ctx, size: 148, strokes});
+      return canvas.toDataURL();
+    });
+  }
+
+  function getReviewData(h, includeCandidates = false) {
+    if (!h || h.reviewCleared || !h.total) return null;
+    if (h.review?.items?.length === h.total) return h.review;
+    if (!h.sessionId || !Array.isArray(h.wrongKeys)) return null;
+    // v4 只存课号、总词数和错词。仅采用范围唯一、包含全部已标错词的词单。
+    const wrong = new Set(h.wrongKeys);
+    const end = h.timestamp || h.id;
+    const start = Number(h.sessionId.split("_")[0]);
+    const inRound = t => t && start <= t && t <= end;
+    let words;
+    if (h.lessonIds?.length && !h.manualMarks) {
+      const all = collectWordsForLessons(h.lessonIds, "all");
+      const matches = [all, ...["textbook","teacher"].map(src => all.filter(w => w.source === src))]
+        .filter(group => group.length === h.total && group.filter(w => wrong.has(getMistakeKey(w))).length === wrong.size);
+      if (matches.length && matches.every(group => group[0] === matches[0][0])) words = matches[0];
+    } else if (!h.manualMarks) {
+      // 旧错词复习会给整批写对的词打上同一时间戳，写错的则有本轮编号。
+      const entries = Object.values(state.mistakes).filter(m =>
+        wrong.has(getMistakeKey(m)) ? m.lastSessionId === h.sessionId : inRound(m.lastRightAt));
+      const times = new Set(entries.map(m => wrong.has(getMistakeKey(m)) ? m.lastWrong : m.lastRightAt));
+      if (entries.length === h.total && times.size === 1 &&
+          entries.filter(m => wrong.has(getMistakeKey(m))).length === wrong.size) {
+        // 旧版默认先读刚写错的词，再读到期复习词。第一阶对应本轮刚从待补升阶的词。
+        if (!wrong.size && /^(今日错词复习|今天新错专项听写|往日待补错词听写)/.test(h.title)) {
+          const fresh = entries.filter(m => m.stage === 1)
+            .sort((a,b) => b.lastWrong - a.lastWrong || b.count - a.count);
+          entries.splice(0, entries.length, ...fresh, ...entries.filter(m => m.stage !== 1));
+        }
+        words = entries.map(({word, pinyin, source, audio, note, lessonId, lessonLabel, lessonTitle}) =>
+          ({word, pinyin, source, audio, note, lessonId, lessonLabel, lessonTitle}));
+      }
+    }
+    // 随机抽测等缺词单的旧记录只补记家长指定的错词，绝不把全册计入成绩。
+    const manual = !words;
+    if (manual) {
+      if (!includeCandidates) return {manual, items: []};
+      words = collectWordsForLessons(state.vocab.lessons.map(l => l.id), "all");
+      const known = new Set(words.map(getMistakeKey));
+      for (const w of resolveHistoryWrongWords(h)) {
+        if (!known.has(getMistakeKey(w))) words.push(w);
+      }
+    }
+    const items = words.map(w => {
+      const key = getMistakeKey(w);
+      if (h.manualMarks?.[key]) return h.manualMarks[key];
+      const m = state.mistakes[key];
+      const item = {...w, _preMistake: null};
+      if (!m) return item;
+      if (wrong.has(key)) {
+        // 有多次旧错记录时，旧版没有保存上次的复习阶数，不能安全撤销。
+        if (m.count > 1 || m.lastSessionId !== h.sessionId) item._locked = "旧版未保存此前的复习进度";
+      } else if (inRound(m.lastRightAt)) {
+        // 旧版已默认记过一次写对。补标时扣回这一次，取消时原样还原。
+        item._legacyRight = m;
+        item._preMistake = {...m, rightCount: Math.max(0, m.rightCount - 1), lastRightAt: null, lastRightDate: null};
+      } else {
+        item._locked = "复习进度已变更";
+      }
+      return item;
+    });
+    return {items, gradedAt: end, writeMode: "paper", legacy: true, manual};
+  }
+
+  function resumeReview(h) {
+    const review = getReviewData(h, true);
+    if (!review) return showToast("旧记录中没有完整词单");
+    if (state.session?.historyId === h.id) return switchTab("practice");
+    if (state.session && !state.session.finished &&
+        !confirm("还有听写没完成，结束当前听写并打开这次批改吗？")) return;
+    stopAudioAndTimer();
+    const wrong = new Set(h.wrongKeys);
+    const newer = new Set();
+    for (const record of state.history) {
+      if (record === h) break;
+      for (const word of getReviewData(record)?.items || []) newer.add(getMistakeKey(word));
+    }
+    const s = {
+      id: h.sessionId, title: h.title, lessonIds: h.lessonIds, historyId: h.id,
+      gradedAt: review.gradedAt, gradedDate: h.dateKey || toDateKey(h.timestamp || h.id),
+      writeMode: review.writeMode, finished: true, savedToHistory: true, legacy: review.legacy,
+      index: h.total - 1, items: [], manualTotal: review.manual ? h.total : 0,
+    };
+    s.items = review.items.map((word, i) => {
+      const key = getMistakeKey(word);
+      const m = state.mistakes[key];
+      const item = {...word, status: wrong.has(key) ? "wrong" : "right",
+        snapshots: restoreInk(review.ink?.[i]), strokesData: []};
+      if (newer.has(key) || Math.max(m?.lastWrong || 0, m?.lastRightAt || 0) > h.timestamp) {
+        item._locked = "已在后续听写中批改";
+      }
+      // 只计算提示文字，打开批改页本身不改写错词本、不推进复习。
+      if (!s.legacy) syncItemMistakeState(item, s, {});
+      return item;
+    });
+    $("reviewSearch").value = "";
+    state.session = s;
+    state.reviewFilter = "all";
+    refreshGlobalBadges();
+    switchTab("practice");
+  }
 
   function recordSessionHistory() {
     const s = state.session;
@@ -1820,6 +2045,7 @@
       wrongWords,
       wrongKeys,
       rate,
+      review: snapshotReview(s),
     });
     saveHistory();
   }
@@ -1831,12 +2057,15 @@
     if (!target) return;
     const wrongItems = s.items.filter((i) => i.status === "wrong");
     const wrongWords = wrongItems.map((i) => i.word);
+    // 首次补改旧记录时固定词单，后续不再依赖词库或复习时间推断。
+    if (s.manualTotal) {
+      const marks = snapshotReview({...s, items: wrongItems}).items;
+      target.manualMarks = Object.fromEntries(marks.map(w => [getMistakeKey(w), w]));
+    } else if (!target.review) target.review = snapshotReview(s);
     target.wrongCount = wrongWords.length;
     target.wrongWords = wrongWords;
     target.wrongKeys = wrongItems.map((i) => getMistakeKey(i));
-    target.rate = s.items.length
-      ? Math.round(((s.items.length - wrongWords.length) / s.items.length) * 100)
-      : 100;
+    target.rate = Math.round(((target.total - wrongWords.length) / target.total) * 100);
     saveHistory();
   }
 
@@ -2431,6 +2660,7 @@
     } else {
       for (const h of state.history.slice(0, 15)) {
         const wrongList = resolveHistoryWrongWords(h);
+        const canReview = getReviewData(h);
         const row = document.createElement("div");
         row.className = "history-row";
         row.innerHTML = `
@@ -2450,13 +2680,15 @@
             </div>
           </div>
           ${
-            wrongList.length
+            canReview || wrongList.length
               ? `<div class="history-wrong-actions">
-                  <button type="button" class="tiny-btn hist-play-btn">${icon("play")}重听错词 (${wrongList.length})</button>
+                  ${canReview ? `<button type="button" class="tiny-btn hist-review-btn">${canReview.manual ? "补记错词" : "继续批改"}</button>` : ""}
+                  ${wrongList.length ? `<button type="button" class="tiny-btn hist-play-btn">${icon("play")}重听错词 (${wrongList.length})</button>` : ""}
                 </div>`
               : ""
           }
         `;
+        if (canReview) row.querySelector(".hist-review-btn").onclick = () => resumeReview(h);
         if (wrongList.length) {
           row.querySelector(".hist-play-btn").addEventListener("click", () => {
             startSession({
@@ -2665,7 +2897,10 @@
   function bindEvents() {
     // 顶部导航
     document.querySelectorAll(".nav-btn").forEach((btn) => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      btn.addEventListener("click", () => {
+        if (btn.dataset.tab === "practice" && !state.session) resumeReview(state.history[0]);
+        else switchTab(btn.dataset.tab);
+      });
     });
     $("brandHomeBtn").addEventListener("click", () => {
       catalogTop = 0;
@@ -2804,6 +3039,7 @@
     });
 
     // 总结页筛选与按钮
+    $("reviewSearch").addEventListener("input", renderSummaryView);
     bindSegmented("reviewFilterSeg", (val) => {
       state.reviewFilter = val;
       renderSummaryView();
@@ -2827,8 +3063,7 @@
       });
     });
     $("btnFinishBackHome").addEventListener("click", () => {
-      state.session = null;
-      refreshGlobalBadges();
+      // 返回选课仍保留本轮，切换到新听写后也能从听写记录重新打开。
       switchTab("select");
     });
 
@@ -2974,8 +3209,15 @@
     });
 
     $("btnClearAllMistakes").addEventListener("click", () => {
-      if (!confirm("确定清空全部错词记录（包含巩固中与已牢记的词）吗？")) return;
+      if (!confirm("确定清空全部错词（含巩固中和已牢记的词）？听写成绩会保留，之前的批改页将关闭。")) return;
       state.mistakes = {};
+      if (state.session?.finished) state.session = null;
+      for (const h of state.history) {
+        delete h.review;
+        delete h.manualMarks;
+        h.reviewCleared = true;
+      }
+      saveHistory();
       state.mistakePickMode = false;
       state.pickedMistakeKeys.clear();
       saveMistakes();
@@ -2983,6 +3225,8 @@
       showToast("错词本已清空");
     });
     $("btnClearHistory").addEventListener("click", () => {
+      if (!confirm("清除全部听写记录和批改页？错词本会保留。")) return;
+      if (state.session?.finished) state.session = null;
       state.history = [];
       saveHistory();
       renderMistakesView();
@@ -3071,6 +3315,8 @@
     syncSettingsUI();
     bindEvents();
     renderSelectView();
+    openReviewLink();
+    window.addEventListener("hashchange", openReviewLink);
     // 预加载浏览器语音列表以备新词回退使用
     if ("speechSynthesis" in window) {
       window.speechSynthesis.getVoices();
