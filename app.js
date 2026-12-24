@@ -956,7 +956,6 @@
 
   function syncSettingsUI() {
     markChoice("sourceFilter", state.sourceFilter);
-    markChoice("orderMode", state.orderMode);
     markChoice("setRepeatCount", state.settings.repeatCount);
     markChoice("setSpeechRate", state.settings.speechRate);
     syncAutoDelayUI();
@@ -1271,6 +1270,8 @@
   }
 
   function updateLaunchBar() {
+    markChoice("orderMode", state.orderMode);
+    markChoice("launchOrder", state.orderMode);
     const ids = [...state.selectedLessonIds];
     const words = collectWordsForLessons(ids, state.sourceFilter);
     const total = words.length;
@@ -1315,7 +1316,7 @@
     }
     const options = [];
     if (state.sourceFilter !== "all") options.push(state.sourceFilter === "teacher" ? "只听老师补充" : "只听课本词语");
-    if (state.orderMode === "random") options.push("随机顺序");
+    if (!ids.length && state.orderMode === "random") options.push("随机顺序");
     $("activeOptions").classList.toggle("hidden", !options.length);
     $("activeOptions").innerHTML = options.join(" · ") + icon("down");
   }
@@ -3083,10 +3084,12 @@
       state.sourceFilter = val;
       updateLaunchBar();
     });
-    bindSegmented("orderMode", (val) => {
+    function setOrderMode(val) {
       state.orderMode = val;
       updateLaunchBar();
-    });
+    }
+    bindSegmented("orderMode", setOrderMode);
+    bindSegmented("launchOrder", setOrderMode);
     bindSegmented("homeAutoDelay", (val) => {
       applyAutoDelay(val);
     });

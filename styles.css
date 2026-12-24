@@ -69,12 +69,12 @@ input[type=checkbox],input[type=radio]{width:19px;height:19px;accent-color:var(-
 .quick-prefs .ico:not(.ico-down) {color:var(--green);width:17px;height:17px}
 .quick-prefs .ico-down {color:#66877c;width:14px}
 .quick-prefs .settings-entry {background:transparent;box-shadow:none;padding-inline:10px}
-.catalog-tools {padding:23px 2px 15px}
+.catalog-tools {padding:23px 2px 15px;flex-wrap:wrap}
 .catalog-left {gap:16px}
 .catalog-left h2 {font-weight:750}
 .picker {position:relative;font-size:14px;min-height:36px;border-radius:10px;padding:0 12px;color:#425e56;border:1px solid #dce5e0;background:white}
 .picker select {position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;appearance:none}
-.quick-actions {gap:22px}
+.quick-actions {gap:22px;margin-left:auto}
 .quick-actions button {color:var(--green);font-size:14px}
 .quick-actions button:last-child {color:#536962}
 .quick-actions button .ico {width:17px;height:17px;stroke-width:2.2}
@@ -134,6 +134,10 @@ dialog::backdrop,.modal-backdrop {background:rgba(10,37,33,.34);backdrop-filter:
 .segmented {display:flex;background:#f0f4f2;gap:3px;border-radius:12px;padding:4px}
 .seg-btn {flex:1;padding:0 6px;min-height:36px;border-radius:9px;font-size:14px;color:#47605a}
 .seg-btn.active {background:white;color:var(--deep);box-shadow:0 1px 5px #24493e14;font-weight:650}
+#launchOrder {width:174px}
+#launchOrder .seg-btn {min-height:40px;gap:5px;font-size:15px}
+#launchOrder .ico {width:17px;height:17px}
+#launchOrder .active {box-shadow:inset 0 0 0 1.5px var(--green);font-weight:700}
 .switches {margin-top:18px}
 .switches label,.radio-row label {display:flex;align-items:center;gap:9px;cursor:pointer;font-size:14px;min-height:35px}
 #donePrefs {width:100%;margin-top:18px}
@@ -436,6 +440,16 @@ kbd {font:inherit;background:white;border:1px solid #dfe7e3;border-radius:5px;pa
   .vocab-lesson-card {padding:16px}
   .word-chips-grid {grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:7px}
   .stage-header {margin-bottom:12px}
+}
+@media(max-width:660px) {
+  html:has(#view-select.has-selection.active) {scroll-padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+  #view-select.has-selection {padding-bottom:130px}
+  #launchBar {flex-wrap:wrap;gap:7px 12px;padding:9px 12px 12px;bottom:max(10px,env(safe-area-inset-bottom))}
+  #launchBar .selection-info {flex:1 0 100%;gap:10px}
+  #launchBar .link-btn {margin:0 0 0 auto;padding-inline:6px}
+  #launchOrder {flex:1 0 auto;width:auto}
+  #launchOrder .seg-btn {min-height:37px;font-size:14px;padding-inline:3px}
+  #btnStartSelected {flex:1;min-width:max-content;min-height:45px}
 }
 @media(max-width:565px) {
   :root {--gutter:14px}
