@@ -744,3 +744,78 @@ kbd {font:inherit;background:white;border:1px solid #dfe7e3;border-radius:5px;pa
 #photoConfigError {margin-top:6px;color:var(--red);font-size:14px}
 #photoClear {color:var(--red)}
 #scanStatus:empty {display:none}
+
+/* 手机也保留设置文字，拍照和接口设置直接放在选课页。 */
+.quick-prefs .settings-entry {padding-inline:12px;width:auto;background:rgba(255,255,255,.94)}
+.quick-prefs .settings-entry span {display:inline}
+@media(max-width:565px) {
+  .quick-prefs .settings-entry {padding-inline:9px}
+  .quick-prefs .settings-entry .ico {display:none}
+}
+@media(max-width:364px) {
+  .quick-prefs .settings-entry {padding-inline:7px}
+}
+.home-scan {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 13px 10px 16px;background:white;border-radius:16px;border:1px solid #b7dcd0;margin-top:14px}
+#homeScan {flex:1;min-width:0;text-align:left;justify-content:flex-start;gap:11px;white-space:normal}
+#homeScan strong,#homeScan small {display:block}
+#homeScan strong {font-size:16px;color:var(--ink)}
+#homeScan small {font-size:13px;color:#526d65;font-weight:450}
+.camera-disc {display:grid;place-items:center;background:var(--green);width:39px;height:39px;border-radius:13px;color:white;flex:none}
+.camera-disc .ico {width:22px;height:22px}
+#homePhotoSettings {font-size:14px;min-height:42px;padding:0 14px;border:1px solid #b3dfd0;gap:6px}
+#homePhotoSettings .ico {width:17px;height:17px}
+#view-select .today-entry {margin-top:9px}
+#photoSettings {margin-top:0;margin-bottom:10px;border:1px solid #c6eadc;min-height:48px;font-size:15px}
+#todayScan {margin-bottom:14px;width:100%}
+#scanCamera,#scanAlbum {padding-inline:8px;font-size:14px;min-width:0}
+#scanCamera .ico {width:17px;height:17px}
+#scanLesson {overflow-wrap:anywhere}
+@media(max-width:365px) {
+  .home-scan {padding:9px;gap:5px}
+  #homeScan {gap:7px}
+  .camera-disc {width:32px;height:34px;border-radius:10px}
+  #homeScan small {font-size:12px}
+  #homePhotoSettings {padding-inline:9px;gap:4px;font-size:13px}
+  #scanCamera .ico {display:none}
+}
+/* 对照标注和临时原图 */
+#scanNotes {margin:0 0 15px;padding:12px 16px 14px;border-radius:16px;border:1px solid var(--line);background:white}
+#scanBar:has(+#scanNotes:not([hidden])) {margin-bottom:9px}
+.scan-notes-header,#scanMarks footer {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.scan-notes-header strong {font-weight:650;font-size:15px}
+#scanView {border-color:#b9ddcf;color:var(--deep);padding-inline:10px}
+.scan-flags {display:flex;flex-wrap:wrap;gap:8px;max-height:176px;overflow:auto}
+.scan-flags:not(:empty) {margin-top:10px}
+.scan-flags button {max-width:100%;min-height:36px;text-align:left;white-space:normal;font-size:14px;font-weight:550;padding:7px 11px;border-radius:10px;overflow-wrap:anywhere;line-height:1.4}
+.flag-wrong {background:#fff0eb;color:#a83228}
+.scan-flags .needs-check {background:#fff5dc;color:#82460a}
+.scan-error-note {margin:4px 0 1px;font-weight:550}
+.scan-spelling {text-align:center;color:#aa382d}
+.scan-spelling b {font:600 18px/1.2 var(--font-kai)}
+.glyph-extra {text-decoration:line-through 2px}
+.glyph-missing {font-weight:bold}
+.review-card.scan-focus {outline:3px solid #dc9739;outline-offset:2px;scroll-margin-block:96px}
+#scanMarks {width:min(720px,calc(100vw - 22px))}
+#scanMarks .prefs-inner {padding:15px 16px}
+#scanMarks h2 {font-size:20px}
+#scanMarks footer {margin-top:12px;color:var(--ink-muted)}
+#scanMarks .scan-hint {font-size:13px;color:#526d65;margin:10px 0 0}
+#scanMarks .scan-flags {max-height:none}
+.scan-paper {width:fit-content;position:relative;max-width:100%;margin:auto;border-radius:9px;background:var(--paper)}
+#scanPaper {display:block;max-width:100%;max-height:64dvh;width:auto;height:auto;border-radius:9px}
+#scanOverlay {position:absolute;inset:0;pointer-events:none}
+.paper-box {position:absolute;border:2px solid currentColor;border-radius:4px;min-height:0;min-width:3px;color:#d82922;background:#ec372214;pointer-events:auto}
+.paper-box.needs-check {color:#b26504;background:#f3c23814}
+.paper-box.gap {background:#ce3026;border-radius:1px;border:none}
+.paper-box span {position:absolute;bottom:100%;left:-2px;font:600 12px/1.4 system-ui;color:white;background:#c53027;border-radius:5px 5px 5px 0;padding:0 4px}
+.paper-box.needs-check span {background:#995409}
+.paper-box span.low {bottom:auto;top:100%}
+@media(max-width:565px) {
+  #scanNotes {padding:10px 12px}
+  .scan-flags {gap:6px}
+  .scan-flags button {padding:7px 10px;font-size:13px}
+  .scan-read,.scan-spelling {font-size:13px}
+  .scan-read b {font-size:18px}
+  .review-card-head>span:first-child {min-width:0}
+  #scanMarks {width:100%}
+}

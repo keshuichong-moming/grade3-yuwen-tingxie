@@ -911,6 +911,11 @@
       subEl.textContent = parts.length ? ` · ${parts.join(" · ")}` : "";
     }
 
+    const paper = lastPaper();
+    const when = paper && new Date(paper.timestamp || paper.id).toLocaleTimeString("zh-CN",
+      {hour:"2-digit", minute:"2-digit",hour12:false});
+    photoReview?.home(state.session && !state.session.finished ? "听写结束后再拍照" :
+      paper ? "最近一次 · " + when + " · " + paper.total + " 词" : "");
     const practice = state.history.find(h => h.dateKey === todayKey() && !h.reviewCleared);
     document.querySelectorAll(".today-entry small").forEach(el => {
       el.textContent = practice ? new Date(practice.timestamp || practice.id).toLocaleTimeString("zh-CN",
@@ -1081,6 +1086,9 @@
       !seenToday.size ? "这里没有今天的听写记录。请对照本子选出写错的词，点一下就保存。" :
       "点一下写错的词，再点一次取消。每次选择都会自动保存。";
     $("todayHint").textContent = hint;
+    const current = source.session && state.history.find(h => h.id === source.session.historyId);
+    $("todayScan").hidden = !photoReview || !current || !canScan(source.session,current);
+    $("todayScan").onclick = () => startPhotoReview(current);
     const byKey = source.session && new Map(source.session.items.map(w => [getMistakeKey(w), w]));
     let count = 0;
     let visible = 0;
@@ -1340,7 +1348,7 @@
     $("intervalGroup").hidden = !full && !quickTime;
     $("filtersGroup").hidden = practice || !full;
     $("voiceSettingsDrawer").hidden = !full;
-    $("photoSettings").hidden = !full || practice || !photoReview;
+    $("photoSettings").hidden = !full || !photoReview;
     $("homeAutoDelay").hidden = practice;
     $("setAutoDelay").hidden = !practice;
     $("donePrefs").hidden = !full;
@@ -1377,6 +1385,7 @@
       showToast("没有可听写的词语");
       return;
     }
+    photoReview?.forget();
     const ordered = state.orderMode === "random" ? shuffle(words) : words.slice();
     state.reviewFilter = "all";
     state.session = {
@@ -1797,7 +1806,9 @@
         lastWrongDate: today,
         wrongDates,
         lastSessionId: session ? session.id : null,
-        ...(item.photo?.status === "wrong" ? {photoSpelling:item.photo.text} : {}),
+        ...(item.photo?.status === "wrong" ? {
+          photoSpelling:item.photo.text, photoIssue:item.photo.issue || "replace"
+        } : {}),
         stage: 0,
         status: "active",
         nextReviewDate: today,
@@ -1902,8 +1913,26 @@
     if (!ev.key || [STORAGE_KEYS.MISTAKES, STORAGE_KEYS.HISTORY].includes(ev.key))
       recordsChangedElsewhere = true;
   });
+  function lastPaper() {
+    // 不使用旧版推算出来的顺序，也不绕过后续练习对旧词的锁定。
+    return state.history.find(h => !h.reviewCleared && h.review?.writeMode === "paper" &&
+      !h.review.legacy && !h.review.ink && h.review.items?.length === h.total && h.total);
+  }
+  function startPhotoReview(h) {
+    if (!photoReview) return;
+    if (state.session && !state.session.finished) return showToast("请先完成正在进行的听写");
+    if (!h) {
+      if (!photoReview.configured()) return photoReview.configure();
+      return showToast("请先完成一轮纸笔听写，听完就可以拍照批改");
+    }
+    if (recordsChangedElsewhere) return showToast("其他页面修改了记录，请刷新后再批改");
+    resumeReview(h);
+    if (state.session?.historyId !== h.id) return;
+    if (canScan(state.session,h)) photoReview.open();
+    else showToast("这次听写没有可自动批改的词，请核对手动批改记录");
+  }
   function canScan(s, record) {
-    if (s.legacy || s.manualTotal || s.writeMode !== "paper" || !record?.review ||
+    if (s.legacy || s.manualTotal || s.writeMode !== "paper" || !record?.review?.items ||
         record.review.ink || record.sessionId !== s.id || record.review.items.length !== s.items.length)
       return false;
     const keys = s.items.map(getMistakeKey);
@@ -1942,8 +1971,9 @@
       if (!results && !old.photo) return old;
       const item = {...old};
       if (results) {
-        const {status,text} = results[n];
-        item.photo = status === "right" ? {status} : {status,text};
+        const {status,text,issue,extras} = results[n];
+        item.photo = status === "right" ? {status} : {status,text,issue};
+        if (extras) item.photo.extras = extras.map(({after,text}) => ({after,text}));
         item.status = status;
       } else {
         delete item.photo;
@@ -1971,6 +2001,19 @@
     renderSummaryView();
   }
 
+  function locateWord(index) {
+    if (!state.session) return;
+    if (state.reviewFilter !== "all") {
+      state.reviewFilter = "all";
+      renderSummaryView();
+    }
+    const card = $("reviewGrid").querySelector('[data-round-index="' + index + '"]');
+    if (!card) return;
+    card.scrollIntoView({block:"center"});
+    (card.querySelector(".scan-judge button") || card).focus({preventScroll:true});
+    card.classList.add("scan-focus");
+    setTimeout(() => card.classList.remove("scan-focus"),1800);
+  }
   function focusCheck() {
     state.reviewFilter = "all";
     renderSummaryView();
@@ -2014,7 +2057,9 @@
     if (manual) $("reviewTip").textContent = "旧版没有留下完整词单。请对照本子，在词库中搜出写错的词，点一下补记。清空搜索可查看已标的错词。";
     const record = state.history.find(h => h.id === s.historyId);
     $("reviewInfo").textContent = record ? record.title + " · " + record.time : "";
-    photoReview?.render(s, canScan(s,record));
+    photoReview?.render(s, canScan(s,record), record?.time || "");
+    if (!pending && s.items.some(i => i.photo)) $("reviewTip").textContent =
+      ($("scanFlags").childElementCount ? "点标注可定位到原题。" : "") + "识别有误时，点词卡就能更正。";
     if (pending) $("reviewTip").textContent = s.items.some(i => i.status === "check" && !i._locked)
       ? `还有 ${pending} 个词待确认。请对照本子，选「写对了」或「写错了」。`
       : "未确认的词已在后续听写中批改，本次不再改动。";
@@ -2059,6 +2104,7 @@
 
       const card = document.createElement("div");
       card.className = `review-card${isWrong ? " wrong" : ""}`;
+      card.dataset.roundIndex = idx;
       card.tabIndex = 0;
       card.setAttribute("role", "checkbox");
       card.setAttribute("aria-checked", String(isWrong));
@@ -2594,17 +2640,7 @@
       </div>
     `;
 
-    if (item.photoSpelling) {
-      const tip = document.createElement("div");
-      tip.className = "scan-spelling";
-      tip.append("上次识别为 ");
-      for (const [i, ch] of [...String(item.photoSpelling)].entries()) {
-        const part = document.createElement([...item.word][i] === ch ? "span" : "mark");
-        part.textContent = ch;
-        tip.append(part);
-      }
-      card.querySelector(".mistake-word").after(tip);
-    }
+    if (item.photoIssue || item.photoSpelling) photoReview?.mistake(card,item);
     if (state.mistakePickMode) {
       card.addEventListener("click", (ev) => {
         if (ev.target.closest("button")) return;
@@ -3488,6 +3524,7 @@
       if (!confirm("确定清空全部错词（含巩固中和已牢记的词）？听写成绩会保留，之前的批改页将关闭。")) return;
       state.mistakes = {};
       if (state.session?.finished) state.session = null;
+      photoReview?.forget();
       for (const h of state.history) {
         delete h.review;
         delete h.manualMarks;
@@ -3503,6 +3540,7 @@
     $("btnClearHistory").addEventListener("click", () => {
       if (!confirm("清除全部听写记录和批改页？错词本会保留。")) return;
       if (state.session?.finished) state.session = null;
+      photoReview?.forget();
       state.history = [];
       saveHistory();
       renderMistakesView();
@@ -3590,15 +3628,17 @@
     }
     if ($("scanDialog") && window.createPhotoReview) {
       photoReview = window.createPhotoReview({
-        apply:applyScan, focusCheck, notify:showToast, stale:() => recordsChangedElsewhere,
+        apply:applyScan, focusCheck, locateWord, notify:showToast, stale:() => recordsChangedElsewhere,
         undo(s) {
           try {
             applyScan(s,null);
+            photoReview.forget();
             showToast("已撤销自动批改，保留手动批改");
           } catch (err) { showToast(err.message); }
         }
       });
     }
+    if (photoReview) $("homeScan").onclick = () => startPhotoReview(lastPaper());
     syncSettingsUI();
     bindEvents();
     renderSelectView();
