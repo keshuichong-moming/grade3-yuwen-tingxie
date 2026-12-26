@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="manifest" href="manifest.json" />
   <title>语文听写 · 三年级上册</title>
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="symbols"><defs><symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6C8 3 5 4 2 4.5v15c4-1 7-1 10 1 3-2 6-2 10-1v-15C18 4 16 3 12 6v14"/></symbol><symbol id="i-note" viewBox="0 0 24 24"><rect x="5" y="3" width="16" height="18" rx="3"/><path d="M3 7h4M3 12h4M3 17h4M11 8h6m-6 4h4"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v9a2 2 0 0 1-2 2h-5v-7h-4v7H5a2 2 0 0 1-2-2Z"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M6.5 4.9q0-1.8 1.6-.9l12 7.2q1.2.8 0 1.6L8.1 20q-1.6.9-1.6-.9Z" fill="currentColor" stroke="none"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6"/></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="m4 15 12-12a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1Zm10-10 5 5M4 15l5 5"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol><symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q2 0 4-3m6-7q1-2 3-2h3m-3-3 3 3-3 3"/></symbol><symbol id="i-audio" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13-.6a5 5 0 0 1 0 7.2m3-11a10 10 0 0 1 0 14.8"/></symbol><symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 16v-4a9 9 0 0 1 18 0v4"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol><symbol id="i-undo" viewBox="0 0 24 24"><path d="m9 5-6 6 6 6M4 11h10q7 0 7 8"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol><symbol id="i-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5m-12 9H3V9h18v8h-3M6 14h12v7H6Zm11-2h1"/></symbol><symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></symbol><symbol id="i-flag" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 4q0-2 2-2h12q2 0 2 2v17q0 2-2 1l-6-4-6 4q-2 1-2-1Z"/><path d="M9 7h6" stroke="white" stroke-linecap="round"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1"/></symbol></defs></svg>
@@ -191,6 +191,14 @@
             <span>共 <b id="sumTotal"></b> 词</span><span>写对 <b id="sumRight"></b></span><span>写错 <b id="sumWrong"></b></span><span>正确率 <b id="sumRate"></b></span>
           </div>
         </div>
+        <section class="scan-bar no-print" id="scanBar" hidden aria-label="拍照批改">
+          <button id="scanOpen" class="primary-cta" type="button">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>拍照批改
+          </button>
+          <div id="scanInfo" role="status" aria-live="polite"></div>
+          <button id="scanLocate" class="tiny-btn" type="button" hidden>去核对</button>
+          <button id="scanUndo" class="link-btn" type="button" hidden>撤销自动批改</button>
+        </section>
         <div class="review-filter-bar hidden" id="reviewFilterBar">
           <div class="segmented" id="reviewFilterSeg">
             <button class="seg-btn active" type="button" data-value="all" aria-pressed="true" id="btnReviewFilterAll">全部</button>
@@ -286,6 +294,65 @@
       </div>
     </section>
   </main>
+  <dialog id="photoConfig" aria-labelledby="photoConfigTitle">
+    <div class="prefs-inner">
+      <header><h2 id="photoConfigTitle">拍照批改接口</h2><button class="tiny-btn" type="button" id="photoCancel">取消</button></header>
+      <p class="scan-hint">只用你填写的接口。保存时不发请求，不填也能手动批改。</p>
+      <div class="form-field">
+        <label for="photoURL">接口地址</label>
+        <input id="photoURL" type="url" placeholder="https://…" inputmode="url" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="1024">
+      </div>
+      <div class="form-field">
+        <label for="photoFormat">接口类型</label>
+        <select id="photoFormat">
+          <option value="auto">自动识别</option>
+          <option value="chat">OpenAI 兼容 · Chat Completions</option>
+          <option value="responses">OpenAI 兼容 · Responses</option>
+          <option value="jpeg">自有识别接口 · JPEG</option>
+        </select>
+      </div>
+      <div class="form-field" id="photoModelGroup">
+        <label for="photoModel">看图模型</label>
+        <input id="photoModel" placeholder="填写接口提供的看图模型名" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120">
+      </div>
+      <div class="form-field">
+        <label for="photoToken">临时令牌（API Key，可选）</label>
+        <input id="photoToken" type="password" placeholder="接口要求验证时填写" autocomplete="new-password" spellcheck="false" maxlength="2048">
+        <p class="scan-hint" id="photoTokenHint">仅本页使用，刷新即清除。请用临时令牌，长期密钥留在你自己的服务器。</p>
+      </div>
+      <label class="photo-remember"><input id="photoRemember" type="checkbox">在此浏览器记住地址、类型和模型</label>
+      <details id="photoHelp">
+        <summary>怎么填？</summary>
+        <p>兼容接口填以 /v1、/chat/completions 或 /responses 结尾的地址和看图模型名。只有基础网址时，请手动选类型。</p>
+        <p>其他地址默认接收一张 JPEG，返回按书写顺序排列的 JSON，例如</p>
+        <code>{"ordered":true,"items":[{"number":1,"text":"山坡","state":"clear"}]}</code>
+        <p>看不清填 unclear，空白填 blank，无编号填 null。接口需允许浏览器跨域访问。请勿把令牌写进地址。</p>
+      </details>
+      <p role="alert" class="error" id="photoConfigError" hidden></p>
+      <div class="scan-choices">
+        <button type="button" id="photoClear" class="ghost-btn">清除设置</button>
+        <button type="button" id="photoSave" class="primary-cta">保存设置</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="scanDialog" aria-labelledby="scanTitle">
+    <div class="prefs-inner">
+      <header><h2 id="scanTitle">拍照批改</h2><button class="tiny-btn" type="button" id="scanClose">取消</button></header>
+      <p id="scanLesson"></p>
+      <button type="button" class="photo-link" id="scanEdit"><span id="scanTarget"></span> <b>更换接口</b></button>
+      <p class="scan-hint">把这轮听写拍在一张照片里，每行从左往右写，词间留空。避开姓名、学校和人像。</p>
+      <div id="scanPreview" hidden><img id="scanImage" alt="待批改照片预览"></div>
+      <div class="scan-choices">
+        <button type="button" id="scanCamera" class="secondary-cta">拍照</button>
+        <button type="button" id="scanAlbum" class="ghost-btn">从相册选</button>
+      </div>
+      <input type="file" accept="image/*" id="scanCameraFile" capture="environment" hidden>
+      <input type="file" accept="image/*" id="scanAlbumFile" hidden>
+      <p class="scan-hint">点开始后，照片会发到上方接口，可能按你的账号计费。网站不保存照片。识别可能出错，批改后可以手动更正。</p>
+      <p role="status" id="scanStatus" aria-live="polite"></p>
+      <button type="button" id="scanSubmit" class="primary-cta" disabled>开始批改</button>
+    </div>
+  </dialog>
   <dialog id="prefs" aria-labelledby="prefsTitle">
     <div class="prefs-inner">
       <header><h2 id="prefsTitle">听写设置</h2><button id="closePrefs" aria-label="关闭设置"><svg class="ico ico-x" aria-hidden="true"><use href="#i-x"/></svg></button></header>
@@ -306,6 +373,7 @@
           <label><input type="checkbox" id="chkEnableChime" checked />换词提示音</label>
         </div>
       </div>
+      <button type="button" id="photoSettings" class="photo-link" hidden><span>拍照批改接口</span><b id="photoBadge">未设置</b></button>
       <button id="donePrefs" class="primary-cta">完成</button>
     </div>
   </dialog>
@@ -350,6 +418,7 @@
   <div class="toast hidden" role="status" id="toast"></div>
 
   <script src="data.js"></script>
-  <script src="app.js?v=7"></script>
+  <script src="photo-grade.js?v=8"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

@@ -694,3 +694,53 @@ kbd {font:inherit;background:white;border:1px solid #dfe7e3;border-radius:5px;pa
   .today-entry {padding-inline:10px;gap:5px;font-size:14px}
   .today-entry small {font-size:12px}
 }
+
+/* 拍照批改仅出现在听写完成后的纸笔批改页。 */
+.scan-bar {display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:14px 16px;background:white;border:1px solid #cde3d9;border-radius:17px;margin:0 0 16px}
+#scanInfo {flex:1 1 175px;color:#42665c;font-size:14px}
+#scanUndo {padding-inline:4px;font-size:13px}
+#scanLocate {color:#935712;border-color:#ead0a3;background:#fff8e7}
+#scanDialog h2 {font-size:21px}
+#scanDialog p {margin:10px 0}
+#scanLesson {font-size:16px;font-weight:650}
+#scanDialog .scan-hint {font-size:14px;color:#526d65;line-height:1.7}
+#scanStatus {font-size:14px;color:var(--deep)}
+#scanStatus.error {color:var(--red)}
+.scan-choices,.scan-judge {display:flex;gap:9px;margin-top:12px}
+.scan-choices button,.scan-judge button {flex:1}
+#scanSubmit {width:100%;margin-top:6px}
+#scanImage {display:block;width:100%;max-height:36dvh;object-fit:contain;border-radius:11px;background:var(--paper)}
+.review-card.check {background:#fff9ec;border-color:#e4c688;cursor:default}
+.check .review-status-pill {background:#ffedc8;color:#854810}
+.scan-judge button:last-child {color:var(--red)}
+.scan-read {margin-top:8px;font-size:14px;overflow-wrap:anywhere;color:#685537}
+.wrong .scan-read {color:var(--red)}
+.scan-read b {font:600 20px/1.2 var(--font-kai)}
+.scan-spelling {font-size:13px;color:#685537;margin:4px 0 8px;overflow-wrap:anywhere}
+.scan-read mark,.scan-spelling mark {color:#a6372c;background:#ffe2d9;border-radius:4px}
+@media(max-width:565px) {
+  .scan-bar {gap:7px 10px;padding:12px}
+  #scanInfo {font-size:13px;flex-basis:calc(100% - 132px);text-wrap:pretty}
+  #scanLocate {min-width:110px;min-height:38px}
+  #scanUndo {margin-left:auto}
+  #scanOpen {padding-inline:12px}
+  .scan-judge {gap:5px}
+  .scan-judge button {min-height:40px;padding-inline:3px;font-size:13px}
+}
+.photo-link {width:100%;min-height:44px;justify-content:space-between;background:var(--mint);color:var(--deep);padding:10px 13px;border-radius:12px;font-size:14px}
+.photo-link b {white-space:nowrap;font-weight:600}
+.photo-link b::after {content:" ›";font-size:17px}
+.photo-link span {text-align:left;overflow-wrap:anywhere;white-space:normal}
+#photoSettings {margin-top:12px}
+#photoConfig .form-field {margin:14px 0 0}
+#photoConfig h2 {font-size:20px}
+#photoConfig :is(input:not([type=checkbox]),select) {display:block;width:100%;min-width:0;max-width:100%;height:44px;border:1px solid #bfd2ca;border-radius:11px;padding:0 11px;box-sizing:border-box;font:inherit;font-size:16px;background:white;color:var(--ink)}
+#photoConfig :is(.scan-hint,details) {color:#526d65;font-size:13.5px;line-height:1.6}
+#photoTokenHint {margin-top:5px}
+#photoHelp summary {cursor:pointer;font-weight:600;color:var(--green);padding:5px 0}
+#photoHelp p {margin:5px 0;font-size:13px}
+#photoHelp code {display:block;white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f6f4;border-radius:9px;padding:7px;font-size:12px}
+.photo-remember {display:flex;align-items:center;gap:8px;min-height:42px;font-size:14px;margin-top:5px;cursor:pointer}
+#photoConfigError {margin-top:6px;color:var(--red);font-size:14px}
+#photoClear {color:var(--red)}
+#scanStatus:empty {display:none}

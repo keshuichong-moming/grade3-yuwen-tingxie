@@ -1115,6 +1115,7 @@
         if (binding) {
           if (w._locked) return showToast(w._locked);
           w.status = marked ? "right" : "wrong";
+          if (w.photo) w.parentChecked = true;
           syncItemMistakeState(w, binding.session);
           updateLatestHistoryRecord(binding.session);
         } else if (marked) {
@@ -1172,6 +1173,11 @@
   // 指定日期和词数范围的本机快捷入口。链接本身不含词单，打开不写入成绩。
   function openReviewLink() {
     if (location.hash === "#today") return switchTab("today");
+    if (location.hash === "#photo-settings" && photoReview) {
+      if (!document.querySelector("dialog[open]") && !$("view-practice").classList.contains("active"))
+        photoReview.configure();
+      return;
+    }
     const params = new URLSearchParams(location.hash.slice(1));
     const date = params.get("review");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return;
@@ -1334,6 +1340,7 @@
     $("intervalGroup").hidden = !full && !quickTime;
     $("filtersGroup").hidden = practice || !full;
     $("voiceSettingsDrawer").hidden = !full;
+    $("photoSettings").hidden = !full || practice || !photoReview;
     $("homeAutoDelay").hidden = practice;
     $("setAutoDelay").hidden = !practice;
     $("donePrefs").hidden = !full;
@@ -1765,6 +1772,13 @@
     const today = (session && session.gradedDate) || todayKey();
     const now = (session && session.gradedAt) || Date.now();
 
+    if (item.status === "check") {
+      // 不把看不清的词算作答对，也不推进此前的错词复习。
+      if (prev) mistakes[key] = prev;
+      else delete mistakes[key];
+      item._gradeFeedback = null;
+      return;
+    }
     if (item.status === "wrong") {
       const wrongDates = prev ? Array.from(new Set([today, ...(prev.wrongDates || [])])).sort().reverse() : [today];
       mistakes[key] = normalizeMistakeEntry({
@@ -1783,6 +1797,7 @@
         lastWrongDate: today,
         wrongDates,
         lastSessionId: session ? session.id : null,
+        ...(item.photo?.status === "wrong" ? {photoSpelling:item.photo.text} : {}),
         stage: 0,
         status: "active",
         nextReviewDate: today,
@@ -1880,6 +1895,92 @@
     };
   }
 
+  // 拍照结果只绑定有本轮完整词序的记录。旧版推算的顺序不参与自动批改。
+  let photoReview;
+  let recordsChangedElsewhere = false;
+  window.addEventListener("storage", ev => {
+    if (!ev.key || [STORAGE_KEYS.MISTAKES, STORAGE_KEYS.HISTORY].includes(ev.key))
+      recordsChangedElsewhere = true;
+  });
+  function canScan(s, record) {
+    if (s.legacy || s.manualTotal || s.writeMode !== "paper" || !record?.review ||
+        record.review.ink || record.sessionId !== s.id || record.review.items.length !== s.items.length)
+      return false;
+    const keys = s.items.map(getMistakeKey);
+    return new Set(keys).size === keys.length &&
+      s.items.every((i,n) => getMistakeKey(record.review.items[n]) === keys[n]) &&
+      s.items.some(i => !i._locked && !i.parentChecked && (i.status !== "wrong" || i.photo));
+  }
+
+  function syncRecordMarks(target, items) {
+    const wrong = items.filter(i => i.status === "wrong");
+    target.wrongCount = wrong.length;
+    target.wrongWords = wrong.map(i => i.word);
+    target.wrongKeys = wrong.map(getMistakeKey);
+    const pending = items.filter(i => i.status === "check").length;
+    if (pending) target.pendingCount = pending;
+    else delete target.pendingCount;
+    target.rate = pending ? null : Math.round(100 * (target.total - wrong.length) / target.total);
+    if (target.review?.items?.length === items.length) {
+      target.review.items.forEach((word,i) => {
+        if (items[i].parentChecked) word.parentChecked = true;
+        if (items[i].photo) word.photo = items[i].photo;
+        else delete word.photo;
+      });
+    }
+  }
+
+  // 先在副本里算完整批次，再保存。识别失败、取消、切换记录或存储失败不部分记错。
+  function applyScan(s, results) {
+    const record = state.history.find(h => h.id === s.historyId);
+    if (state.session !== s || !s.finished || !canScan(s, record) || recordsChangedElsewhere)
+      throw Error("这次听写记录已变动，请刷新后打开对应批次。");
+    const updated = clone(record);
+    const mistakes = {...state.mistakes};
+    const items = s.items.map((old,n) => {
+      if (old._locked || old.parentChecked || (old.status === "wrong" && !old.photo)) return old;
+      if (!results && !old.photo) return old;
+      const item = {...old};
+      if (results) {
+        const {status,text} = results[n];
+        item.photo = status === "right" ? {status} : {status,text};
+        item.status = status;
+      } else {
+        delete item.photo;
+        item.status = "right";
+      }
+      syncItemMistakeState(item, s, mistakes);
+      return item;
+    });
+    syncRecordMarks(updated, items);
+    const history = state.history.map(h => h === record ? updated : h);
+    const previous = localStorage.getItem(STORAGE_KEYS.MISTAKES);
+    try {
+      localStorage.setItem(STORAGE_KEYS.MISTAKES,JSON.stringify(mistakes));
+      localStorage.setItem(STORAGE_KEYS.HISTORY,JSON.stringify(history));
+    } catch {
+      if (previous === null) localStorage.removeItem(STORAGE_KEYS.MISTAKES);
+      else localStorage.setItem(STORAGE_KEYS.MISTAKES,previous);
+      throw Error("浏览器空间不足，未保存自动批改。请先保留纸面答案。");
+    }
+    state.mistakes = mistakes;
+    state.history = history;
+    s.items = items;
+    state.reviewFilter = "all";
+    refreshGlobalBadges();
+    renderSummaryView();
+  }
+
+  function focusCheck() {
+    state.reviewFilter = "all";
+    renderSummaryView();
+    const target = document.querySelector(".scan-judge button");
+    if (target) {
+      target.scrollIntoView({block:"center"});
+      target.focus({preventScroll:true});
+    }
+  }
+
   function renderSummaryView() {
     const s = state.session;
     if (!s) return;
@@ -1887,7 +1988,8 @@
     const total = s.manualTotal || s.items.length;
     const wrongItems = s.items.filter((it) => it.status === "wrong");
     const wrongCount = wrongItems.length;
-    const rightCount = total - wrongCount;
+    const pending = s.items.filter(i => i.status === "check").length;
+    const rightCount = total - wrongCount - pending;
     const rate = total ? Math.round((rightCount / total) * 100) : 100;
     const hasExistingMistakes = s.items.some((it) => !!it._preMistake);
 
@@ -1897,7 +1999,7 @@
     $("sumTotal").textContent = total;
     $("sumRight").textContent = rightCount;
     $("sumWrong").textContent = wrongCount;
-    $("sumRate").textContent = `${rate}%`;
+    $("sumRate").textContent = pending ? "待确认" : `${rate}%`;
 
     $("reviewTip").textContent = hasExistingMistakes
       ? "点写错的词会退回今日待补；写对的旧错词不会删掉，会按艾宾浩斯计划延后复查。"
@@ -1912,6 +2014,10 @@
     if (manual) $("reviewTip").textContent = "旧版没有留下完整词单。请对照本子，在词库中搜出写错的词，点一下补记。清空搜索可查看已标的错词。";
     const record = state.history.find(h => h.id === s.historyId);
     $("reviewInfo").textContent = record ? record.title + " · " + record.time : "";
+    photoReview?.render(s, canScan(s,record));
+    if (pending) $("reviewTip").textContent = s.items.some(i => i.status === "check" && !i._locked)
+      ? `还有 ${pending} 个词待确认。请对照本子，选「写对了」或「写错了」。`
+      : "未确认的词已在后续听写中批改，本次不再改动。";
     if (wrongCount === 0 && state.reviewFilter === "wrong") {
       state.reviewFilter = "all";
     }
@@ -2021,15 +2127,21 @@
         quickPlayWord(item);
       });
 
-      card.addEventListener("click", () => {
+      function decide(status) {
         if (item._locked) return showToast(item._locked);
         if (manual && !isWrong && wrongCount >= total) return showToast("已达到本次听写词数");
-        item.status = item.status === "wrong" ? "right" : "wrong";
+        if (recordsChangedElsewhere) return showToast("其他页面修改了记录，请刷新后再批改");
+        item.status = status;
+        if (item.photo) item.parentChecked = true;
         syncItemMistakeState(item, s);
         saveMistakes();
         updateLatestHistoryRecord();
         refreshGlobalBadges();
         renderSummaryView();
+      }
+      photoReview?.decorate(card,item,decide);
+      card.addEventListener("click", () => {
+        if (item.status !== "check") decide(item.status === "wrong" ? "right" : "wrong");
       });
 
       grid.appendChild(card);
@@ -2157,6 +2269,7 @@
       const m = state.mistakes[key];
       const item = {...word, status: wrong.has(key) ? "wrong" : "right",
         snapshots: includeInk ? restoreInk(review.ink?.[i]) : [], strokesData: []};
+      if (!item.parentChecked && item.photo?.status === "check") item.status = "check";
       if (newer.has(key) || Math.max(m?.lastWrong || 0, m?.lastRightAt || 0) > h.timestamp) {
         item._locked = "已在后续听写中批改";
       }
@@ -2200,17 +2313,12 @@
     if (!s || !state.history.length) return;
     const target = state.history.find((h) => h.id === s.historyId);
     if (!target) return;
-    const wrongItems = s.items.filter((i) => i.status === "wrong");
-    const wrongWords = wrongItems.map((i) => i.word);
     // 首次补改旧记录时固定词单，后续不再依赖词库或复习时间推断。
     if (s.manualTotal) {
-      const marks = snapshotReview({...s, items: wrongItems}).items;
+      const marks = snapshotReview({...s, items:s.items.filter(i => i.status === "wrong")}).items;
       target.manualMarks = Object.fromEntries(marks.map(w => [getMistakeKey(w), w]));
     } else if (!target.review) target.review = snapshotReview(s);
-    target.wrongCount = wrongWords.length;
-    target.wrongWords = wrongWords;
-    target.wrongKeys = wrongItems.map((i) => getMistakeKey(i));
-    target.rate = Math.round(((target.total - wrongWords.length) / target.total) * 100);
+    syncRecordMarks(target,s.items);
     saveHistory();
   }
 
@@ -2486,6 +2594,17 @@
       </div>
     `;
 
+    if (item.photoSpelling) {
+      const tip = document.createElement("div");
+      tip.className = "scan-spelling";
+      tip.append("上次识别为 ");
+      for (const [i, ch] of [...String(item.photoSpelling)].entries()) {
+        const part = document.createElement([...item.word][i] === ch ? "span" : "mark");
+        part.textContent = ch;
+        tip.append(part);
+      }
+      card.querySelector(".mistake-word").after(tip);
+    }
     if (state.mistakePickMode) {
       card.addEventListener("click", (ev) => {
         if (ev.target.closest("button")) return;
@@ -2815,7 +2934,7 @@
               <span style="color:var(--ink-muted); margin-left:8px;">${escapeHtml(h.time)}</span>
             </div>
             <div class="history-tags">
-              <span class="cnt-tag score">正确率 ${h.rate}%</span>
+              <span class="cnt-tag score">${h.pendingCount ? `待确认 ${Number(h.pendingCount)} 词` : `正确率 ${Number(h.rate)}%`}</span>
               <span class="cnt-tag tb" style="margin-left:6px;">共 ${h.total} 词</span>
               ${
                 h.wrongWords && h.wrongWords.length
@@ -3468,6 +3587,17 @@
     if (!window.DEFAULT_VOCAB_DATA) {
       alert("未找到词库文件 data.js，请确认文件完整。");
       return;
+    }
+    if ($("scanDialog") && window.createPhotoReview) {
+      photoReview = window.createPhotoReview({
+        apply:applyScan, focusCheck, notify:showToast, stale:() => recordsChangedElsewhere,
+        undo(s) {
+          try {
+            applyScan(s,null);
+            showToast("已撤销自动批改，保留手动批改");
+          } catch (err) { showToast(err.message); }
+        }
+      });
     }
     syncSettingsUI();
     bindEvents();
